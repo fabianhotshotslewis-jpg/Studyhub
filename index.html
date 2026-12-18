@@ -261,10 +261,10 @@ const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);retu
 const diff=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
 const fmt=s=>s?new Date(s+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}):'';
 const COLORS=['#22307a','#c2410c','#0f766e','#9d174d','#4d7c0f','#6d28d9','#b45309','#0369a1'];
-const KEYS=['courses','tasks','notes','cards','sessions','readings','library','projects','papers','media','quizzes','maps','refs','briefs','feedback','plans','meetings','settings'];
+const KEYS=['courses','tasks','notes','cards','sessions','readings','library','projects','papers','media','quizzes','maps','refs','briefs','feedback','plans','meetings','settings','lessons'];
 const BOX=[1,2,4,8,16,32];
-const VIEWS=[['home','Today'],['courses','Courses'],['tasks','Assignments'],['grades','Grades'],['notes','Notes'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['map','Concept map'],['voice','Voice notes'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['media','Media'],['refs','Citations'],['brief','Assignment helper'],['feedback','Draft feedback'],['planner','Weekly plan'],['timer','Timer'],['meetings','Supervisor log'],['share','Share'],['more','Backup']];
-const GROUPS=[['Today',['home']],['Courses',['courses','tasks','grades']],['Study',['notes','cards','quiz','tutor','map','voice']],['Research',['diss','readings','books','media','refs']],['Write',['brief','feedback']],['Plan',['planner','timer','meetings']],['More',['more','share']]];
+const VIEWS=[['home','Today'],['courses','Courses'],['lesson','Lesson'],['tasks','Assignments'],['grades','Grades'],['notes','Notes'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['map','Concept map'],['voice','Voice notes'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['media','Media'],['refs','Citations'],['brief','Assignment helper'],['feedback','Draft feedback'],['planner','Weekly plan'],['timer','Timer'],['meetings','Supervisor log'],['share','Share'],['more','Backup']];
+const GROUPS=[['Today',['home']],['Courses',['courses','tasks','grades','lesson']],['Study',['notes','cards','quiz','tutor','map','voice']],['Research',['diss','readings','books','media','refs']],['Write',['brief','feedback']],['Plan',['planner','timer','meetings']],['More',['more','share']]];
 const lastIn={};
 
 function sample(){
@@ -313,7 +313,7 @@ const dueCards=(cid)=>S.cards.filter(c=>(!cid||cid==='all'||c.cid===cid)&&c.next
 
 function grp(v){return GROUPS.find(g=>g[1].includes(v))||GROUPS[0]}
 function renderTabs(){const g=grp(view);lastIn[g[0]]=view;$('#tabs').innerHTML=GROUPS.map(([n,vs])=>`<button data-v="${lastIn[n]||vs[0]}" aria-current="${n===g[0]}">${n}</button>`).join('')}
-function subnav(){const g=grp(view);if(g[1].length<2)return'';const L=Object.fromEntries(VIEWS);return`<div class="seg subnav" role="group" aria-label="${g[0]}">${g[1].map(v=>`<button data-v="${v}" aria-pressed="${v===view}">${L[v]}</button>`).join('')}</div>`}
+function subnav(){const g=grp(view);if(g[1].length<2)return'';const L=Object.fromEntries(VIEWS);return`<div class="seg subnav" role="group" aria-label="${g[0]}">${g[1].filter(v=>v!=='lesson'||view==='lesson').map(v=>`<button data-v="${v}" aria-pressed="${v===view}">${L[v]}</button>`).join('')}</div>`}
 function go(v){view=v;history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 
 function render(){renderTabs();const f=R[view]||R.home;$('#app').innerHTML=subnav()+(isSample?`<p class="sm mut" style="margin:0 0 12px">Showing sample content so you can see how it works — edit it or clear it under Backup.</p>`:'')+f();if(view==='map')drawMap()}
@@ -346,7 +346,7 @@ courses(){
   <div class="row"><div class="sp"><span class="sm mut">${esc(c.code)}</span><h2>${esc(c.name)}</h2></div><button class="b" data-edit="course" data-id="${c.id}">Edit</button></div>
   <div class="row sm mut" style="margin-top:8px"><span>${p}% of topics done</span><span class="sp"></span><span>${a!=null?`Weighted average ${a}%`:'No grades yet'}</span></div>
   <div class="bar"><i style="width:${p}%;background:${esc(c.color)}"></i></div>
-  <div style="margin-top:10px">${c.modules.map(m=>`<label class="chk${m.done?' done':''}"><input type="checkbox" data-mod="${c.id}|${m.id}" ${m.done?'checked':''}><span>${esc(m.title)}</span></label>`).join('')}</div>
+  <div style="margin-top:10px">${c.modules.map(m=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><label class="chk${m.done?' done':''} sp"><input type="checkbox" data-mod="${c.id}|${m.id}" ${m.done?'checked':''}><span>${esc(m.title)}</span></label><button class="b ${lessonOf(m.id)?'':'hl'}" style="min-height:38px;padding:0 12px;flex:none" data-study="${c.id}|${m.id}">${lessonOf(m.id)?'Open':'Study'}</button></div>`).join('')}</div>
   <form class="row" data-addmod="${c.id}" style="margin-top:8px"><input name="t" placeholder="Add a week, unit or topic" aria-label="New topic for ${esc(c.name)}" style="flex:1"><button class="b">Add</button></form>
   <div class="row sm" style="margin-top:12px;gap:14px"><span>${S.tasks.filter(t=>t.cid===c.id).length} assignments</span><span>${S.notes.filter(t=>t.cid===c.id).length} notes</span><span>${S.cards.filter(t=>t.cid===c.id).length} cards</span><span>${(S.sessions.filter(t=>t.cid===c.id).reduce((a,s)=>a+ +s.min,0)/60).toFixed(1)} h studied</span></div>
  </div>`}).join('')||'<div class="card empty">No courses yet. Add one for each module you are taking.</div>'}</div>`},
@@ -627,6 +627,7 @@ const inScope=(x,sc)=>sc==='all'||(x.cid&&x.cid===sc)||(x.pid&&'p:'+x.pid===sc);
 const scopeName=sc=>sc==='all'?'all my courses':sc.startsWith('p:')?'my dissertation on '+((S.projects.find(p=>'p:'+p.id===sc)||{}).topic||''):C(sc).name;
 function chunks(sc){const out=[],add=(label,text,go)=>{text=String(text||'').trim();for(let i=0;i<text.length;i+=1400)out.push({label,text:text.slice(i,i+1600),go})};
  S.notes.filter(x=>inScope(x,sc)).forEach(n=>add('Note: '+n.title,n.title+'\n'+n.body,'notes'));
+ S.lessons.filter(x=>inScope(x,sc)).forEach(l=>add('Lesson: '+l.title,lessonText(l),'courses'));
  S.papers.filter(x=>inScope(x,sc)).forEach(p=>{const a=p.analysis;add('Paper: '+(a?ay(p):p.title),a?`${p.title}. ${a.summary} Method: ${a.method}. Findings: ${(a.findings||[]).join('; ')}. Limitations: ${(a.limitations||[]).join('; ')}`:p.why||'','diss');if(p.text)add('Paper: '+p.title,p.text.slice(0,12000),'diss');if(TXT[p.id])add('Paper: '+p.title,TXT[p.id].slice(0,12000),'diss')});
  S.readings.filter(x=>inScope(x,sc)&&x.notes).forEach(r=>add('Reading: '+r.ref.slice(0,60),r.ref+'\n'+r.notes,'readings'));
  S.media.filter(x=>inScope(x,sc)&&x.digest).forEach(m=>add('Media: '+m.title,m.digest.summary+' '+(m.digest.keyPoints||[]).join('; '),'media'));
@@ -903,8 +904,8 @@ function icsPlan(){const p=S.plans.slice(-1)[0],L=['BEGIN:VCALENDAR','VERSION:2.
   L.push('BEGIN:VEVENT','UID:'+b.id+'@studyhub','DTSTAMP:'+s,'DTSTART:'+f(st),'DTEND:'+f(en),'SUMMARY:'+icsEsc((b.code?b.code+': ':'')+b.task),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(b.task),'TRIGGER:-PT10M','END:VALARM','END:VEVENT')}));
  L.push('END:VCALENDAR');return L.join('\r\n')}
 function dl(name,data){if(!Platform.canDownload())return toast('Downloads are not available in this view');Platform.download(name,data).then(()=>toast(/\.ics$/.test(name)?'Open the file to add it to your calendar':'Saved')).catch(e=>{if(e&&e.code==='copied')toast('Copied. Paste it into a note or email to keep it.')})}
-const _home=R.home;R.home=function(){const n=S.tasks.filter(t=>t.due&&!['Submitted','Graded'].includes(t.status)).length,m=S.meetings.reduce((a,x)=>a+(x.actions||[]).filter(y=>!y.done).length,0),pl=S.plans.slice(-1)[0],td=pl&&pl.days.find(d=>d.date===today());
- return _home()+`<div class="grid" style="margin-top:16px">${td&&td.blocks.length?`<div class="card clk" data-go="planner"><h2>Today's plan</h2><ul class="list">${td.blocks.map(b=>`<li><b style="width:70px;flex:none" class="sm">${esc(b.time)}</b><span class="sp" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${esc(b.task)}</span><span class="sm mut">${esc(b.minutes)}m</span></li>`).join('')}</ul></div>`:`<div class="card"><h2>Plan your week</h2><p class="mut sm">Let AI turn your deadlines and free time into a day-by-day plan.</p><button class="b pri" data-go="planner">Open weekly plan</button></div>`}
+const _home=R.home;R.home=function(){const nt=nextTopic(),ntc=nt?`<div class="card" style="margin-top:16px;border-left:6px solid ${esc(nt.c.color)}"><span class="sm mut">Continue studying · ${esc(nt.c.code)} ${esc(nt.c.name)}</span><h2 style="margin-top:4px">${esc(topicName(nt.m.title))}</h2><div class="row" style="margin-top:10px"><button class="b pri" data-study="${nt.c.id}|${nt.m.id}">${lessonOf(nt.m.id)?'Open lesson':'Start lesson'}</button></div></div>`:'';const n=S.tasks.filter(t=>t.due&&!['Submitted','Graded'].includes(t.status)).length,m=S.meetings.reduce((a,x)=>a+(x.actions||[]).filter(y=>!y.done).length,0),pl=S.plans.slice(-1)[0],td=pl&&pl.days.find(d=>d.date===today());
+ return _home()+ntc+`<div class="grid" style="margin-top:16px">${td&&td.blocks.length?`<div class="card clk" data-go="planner"><h2>Today's plan</h2><ul class="list">${td.blocks.map(b=>`<li><b style="width:70px;flex:none" class="sm">${esc(b.time)}</b><span class="sp" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${esc(b.task)}</span><span class="sm mut">${esc(b.minutes)}m</span></li>`).join('')}</ul></div>`:`<div class="card"><h2>Plan your week</h2><p class="mut sm">Let AI turn your deadlines and free time into a day-by-day plan.</p><button class="b pri" data-go="planner">Open weekly plan</button></div>`}
  <div class="card"><h2>Reminders</h2><p class="mut sm">Put your ${n} deadline${n===1?'':'s'} in your phone's calendar, with alerts a week and a day before.${m?` You also have ${m} open supervisor action${m>1?'s':''}.`:''}</p>${Platform.canDownload()?`<button class="b hl" data-act="icsdl" ${n?'':'disabled'}>Add deadlines to my calendar</button>`:'<p class="sm mut">Calendar export is not available in this view.</p>'}${Platform.canNotify?`<label class="chk" style="margin-top:8px"><input type="checkbox" data-act="notif" ${SET().notify?'checked':''}><span>Phone notifications for deadlines</span></label>`:''}</div></div>`};
 
 /* ---------- grade calculator ---------- */
@@ -1039,7 +1040,7 @@ function loadProgramme(start,clr){if(clr){S=norm({});filt='all'}isSample=false;l
   S.tasks.push({id:uid(),cid,title:m.task[0],due:end,weight:70,status:'Not started',grade:''});
   if(m.code!=='CPM799')S.tasks.push({id:uid(),cid,title:'Exam-style quiz (Quizzes tab, 15 questions)',due:end,weight:30,status:'Not started',grade:''});
   else S.tasks[S.tasks.length-1].weight=100;
-  S.notes.push({id:uid(),cid,title:m.code+' module guide',updated:today(),body:`${m.name.toUpperCase()}\n${fmt(d)} to ${fmt(end)} (${n} weeks)\n\nLEARNING OUTCOMES\n- ${m.outcomes.join('\n- ')}\n\nASSESSMENT\n- ${m.task[0]} (${m.code==='CPM799'?'100':'70'}%)\n${m.code==='CPM799'?'':'- Exam-style quiz in the Quizzes tab (30%): enter your score as the grade\n'}\nASSIGNMENT BRIEF\n${m.task[1]}\n\nHOW TO STUDY EACH WEEK (8–10 hours)\n- Read the week's topic in the core text (3–4 h)\n- Make notes here or as voice notes, and ask the AI tutor what isn't clear (2 h)\n- Turn key ideas into flashcards and review due cards (1 h)\n- Apply it to one of your own projects in a short note (1–2 h)\n- Tick the week off in Courses\n\nTip: paste the brief into the Assignment helper when you start the assignment, and use Draft feedback before you finish.`});
+  S.notes.push({id:uid(),cid,title:m.code+' module guide',updated:today(),body:`${m.name.toUpperCase()}\n${fmt(d)} to ${fmt(end)} (${n} weeks)\n\nLEARNING OUTCOMES\n- ${m.outcomes.join('\n- ')}\n\nASSESSMENT\n- ${m.task[0]} (${m.code==='CPM799'?'100':'70'}%)\n${m.code==='CPM799'?'':'- Exam-style quiz in the Quizzes tab (30%): enter your score as the grade\n'}\nASSIGNMENT BRIEF\n${m.task[1]}\n\nHOW TO STUDY EACH WEEK (8–10 hours)\n- Tap Study on the week's topic in Courses and work through the lesson (2 h)\n- Read the matching chapter of the core text (2 h)\n- Make notes here or as voice notes, and ask the AI tutor what isn't clear (2 h)\n- Turn key ideas into flashcards and review due cards (1 h)\n- Apply it to one of your own projects in a short note (1–2 h)\n- Tick the week off in Courses\n\nTip: paste the brief into the Assignment helper when you start the assignment, and use Draft feedback before you finish.`});
   m.readings.forEach(([ref,note])=>S.readings.push({id:uid(),cid,ref,status:'To read',notes:note}));
   d=addDays(d,n*7)});
  save(...KEYS);render();toast('Programme loaded: '+PROGRAMME.modules.length+' modules')}
@@ -1076,6 +1077,56 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   case'stmodels':try{T.models=await Platform.listModels();render()}catch(x){toast(aiErr(x))}return;
  }});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.model){lsSet('sh_model_'+t.dataset.model,t.value.trim());toast('Model saved')}if(t.dataset.yt){lsSet('sh_yt',t.value.trim());toast('YouTube key saved')}});
+
+/* ---------- lessons: the study material for each weekly topic ---------- */
+R.LS={cid:'',mid:'',busy:false,show:{}};
+const topicName=t=>String(t).replace(/^Week \d+\s*·[^—]*—\s*/,'');
+const lessonOf=mid=>S.lessons.find(l=>l.mid===mid);
+function nextTopic(){for(const c of S.courses)for(const m of c.modules)if(!m.done)return{c,m};return null}
+function openLesson(cid,mid){R.LS.cid=cid;R.LS.mid=mid;R.LS.show={};go('lesson');if(!lessonOf(mid)&&Platform.hasAI())genLesson()}
+R.lesson=function(){const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return R.courses();
+ const ls=lessonOf(m.id),d=ls&&ls.data,i=c.modules.indexOf(m),nx=c.modules[i+1],pv=c.modules[i-1];
+ const head=`<div class="row"><button class="b" data-v="courses">← ${esc(c.code)}</button><span class="sp"></span>${pv?`<button class="b" data-act="lsgo" data-mid="${pv.id}">‹ Prev</button>`:''}${nx?`<button class="b" data-act="lsgo" data-mid="${nx.id}">Next ›</button>`:''}</div>
+ <p class="sm mut" style="margin:14px 0 4px">${esc(c.code)} · ${esc(c.name)} · ${esc((m.title.match(/^Week \d+/)||['Topic'])[0])}</p><h1>${esc(topicName(m.title))}</h1>`;
+ if(!d)return head+(L.busy?`<div class="card" style="margin-top:16px;text-align:center;padding:40px 18px"><span class="spin" style="width:28px;height:28px"></span><p>Writing your lesson… about 30–60 seconds.</p></div>`:`${aiOff()}<div class="card" style="margin-top:16px"><p>No lesson for this topic yet.</p>${B2('lsgen',false,'Write this lesson',undefined,!Platform.hasAI())}</div>`);
+ return head+`<p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · from what AI knows, so check key facts against your readings</p>
+ <div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end you'll be able to</h2><ul style="margin:8px 0 0">${(d.objectives||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ul></div>
+ ${d.overview?`<p style="font-size:17px;margin-top:16px">${esc(d.overview)}</p>`:''}
+ ${(d.sections||[]).map(s=>`<div class="card" style="margin-top:12px"><h2>${esc(s.heading)}</h2><div class="note-body" style="margin-top:8px;line-height:1.65">${esc(s.body)}</div></div>`).join('')}
+ ${d.example?`<div class="card" style="margin-top:12px;border-left:6px solid var(--hl)"><span class="sm mut">Worked example</span><h2>${esc(d.example.title)}</h2><div class="note-body" style="margin-top:8px;line-height:1.65">${esc(d.example.body)}</div></div>`:''}
+ ${(d.terms||[]).length?`<div class="card" style="margin-top:12px"><h2>Key terms</h2><dl style="margin:8px 0 0">${d.terms.map(t=>`<dt style="font-weight:600;margin-top:8px">${esc(t.term)}</dt><dd style="margin:2px 0 0">${esc(t.meaning)}</dd>`).join('')}</dl></div>`:''}
+ ${(d.mistakes||[]).length?`<div class="card" style="margin-top:12px"><h2>Common mistakes</h2>${list(d.mistakes)}</div>`:''}
+ ${(d.questions||[]).length?`<div class="card" style="margin-top:12px"><h2>Check your understanding</h2><p class="sm mut">Answer in your head or on paper first, then reveal.</p>${d.questions.map((q,k)=>`<div class="res"><b>${k+1}. ${esc(q.q)}</b><div style="margin-top:6px">${L.show[k]?`<p class="sm" style="margin:0;color:var(--ok)">${esc(q.a)}</p>`:`<button class="b" style="min-height:36px" data-act="lsans" data-k="${k}">Show answer</button>`}</div></div>`).join('')}</div>`:''}
+ ${d.apply?`<div class="card" style="margin-top:12px"><h2>Apply it to your work</h2><p>${esc(d.apply)}</p><button class="b" data-act="lsnote">Write my answer as a note</button></div>`:''}
+ ${(d.reading||[]).length?`<div class="card" style="margin-top:12px"><h2>Read next</h2>${list(d.reading)}</div>`:''}
+ <div class="row" style="margin-top:16px"><button class="b hl" data-act="lscards">Make flashcards from this</button><button class="b" data-act="lstutor">Ask the tutor</button><button class="b ${m.done?'':'pri'}" data-act="lsdone">${m.done?'✓ Done':'Mark this week done'}</button></div>
+ <div class="row" style="margin-top:8px"><button class="b" data-act="lsgen" ${L.busy?'disabled':''}>${L.busy?'<span class="spin"></span>':'Rewrite this lesson'}</button></div>`};
+async function genLesson(){const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return;if(!Platform.hasAI())return toast(AIOFF());L.busy=true;render();
+ const all=c.modules.map((x,i)=>(i+1)+'. '+topicName(x.title)).join('; '),reads=S.readings.filter(r=>r.cid===c.id).map(r=>r.ref).join(' | ');
+ try{const v=await aiJSON(`You are an expert university lecturer writing the study material for one week of a master's module. The student is a practising construction project manager in Jamaica working on government school repair projects, studying on their own.
+MODULE: ${c.code} ${c.name}
+ALL WEEKS: ${all}
+THIS WEEK: ${topicName(m.title)}
+MODULE READINGS: ${reads||'none listed'}
+Write a complete, rigorous lesson for THIS WEEK at master's level (about 1,800-2,500 words in total): explain concepts properly, define terms, cover the main theories, frameworks or methods and their criticisms, and connect theory to practice. Use international standards and texts, and Jamaican or Caribbean public-sector construction examples where they help (school repairs, hurricane damage, public procurement), without inventing specific statistics, cases or quotations. Do not repeat other weeks' topics in depth. Plain text inside fields, short paragraphs, dash bullets allowed, no markdown symbols like # or **.
+Reply with only JSON:
+{"time":"estimated study time, e.g. About 2 hours","objectives":["4 learning objectives"],"overview":"2-3 sentence introduction","sections":[{"heading":"","body":"several paragraphs"}],"example":{"title":"","body":"a worked example or short case with numbers where relevant"},"terms":[{"term":"","meaning":""}],"mistakes":["3-4 common misconceptions or mistakes"],"questions":[{"q":"","a":"model answer, 2-4 sentences"}],"apply":"a short practical task applying this to the student's own projects","reading":["2-4 specific chapters or sources to read next, from the module readings where possible"]}
+Use 4-6 sections and 5 questions.`,'complex');
+  if(!v||!v.sections||!v.sections.length)throw{};S.lessons=S.lessons.filter(x=>x.mid!==m.id);S.lessons.push({id:uid(),mid:m.id,cid:c.id,title:topicName(m.title),date:today(),data:v});save('lessons')}catch(e){toast(aiErr(e))}
+ L.busy=false;render()}
+function lessonText(l){const d=l.data;return[l.title,d.overview,...(d.sections||[]).map(s=>s.heading+'\n'+s.body),d.example?d.example.title+'\n'+d.example.body:'',(d.terms||[]).map(t=>t.term+': '+t.meaning).join('\n')].join('\n\n')}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data-study]');if(!t||t.closest('#dform'))return;const d=t.dataset;
+ if(d.study){e.preventDefault();const[c,m]=d.study.split('|');return openLesson(c,m)}
+ if(view!=='lesson')return;const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid),ls=m&&lessonOf(m.id);
+ switch(d.act){
+  case'lsgen':return genLesson();
+  case'lsgo':L.mid=d.mid;L.show={};render();window.scrollTo(0,0);if(!lessonOf(d.mid)&&Platform.hasAI())genLesson();return;
+  case'lsans':L.show[+d.k]=true;return render();
+  case'lsdone':m.done=!m.done;save('courses');render();return toast(m.done?'Week ticked off':'Marked not done');
+  case'lscards':{const dd=ls.data,have=new Set(S.cards.filter(x=>x.cid===c.id).map(x=>x.q));let n=0;(dd.terms||[]).forEach(t=>{const q='What is meant by "'+t.term+'"?';if(!have.has(q)){S.cards.push({id:uid(),cid:c.id,q,a:String(t.meaning),box:1,next:today()});n++}});(dd.questions||[]).forEach(x=>{if(!have.has(x.q)){S.cards.push({id:uid(),cid:c.id,q:String(x.q),a:String(x.a),box:1,next:today()});n++}});save('cards');return toast(n+' flashcards added to '+c.code)}
+  case'lstutor':R.TU.sc=c.id;go('tutor');return tutorAsk('I have just studied "'+ls.title+'". Ask me three probing questions one at a time to test whether I really understand it, starting with the first.');
+  case'lsnote':S.notes.push({id:uid(),cid:c.id,title:'Applying: '+ls.title,body:'TASK\n'+ls.data.apply+'\n\nMY ANSWER\n',updated:today()});save('notes');go('notes');return toast('Note created. Open it to write your answer.');
+ }});
 
 /* forms */
 const STAT=['Not started','Drafting','Submitted','Graded'];
