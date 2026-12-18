@@ -4,7 +4,7 @@ Personal learning hub for postgraduate study: courses, assignments, notes, flash
 
 - **Web app:** https://fabianhotshotslewis-jpg.github.io/Studyhub/ (installable from Chrome: ⋮ → Add to Home screen / Install app)
 - **Windows:** download **StudyHub-Setup.exe** from the [Releases page](https://github.com/fabianhotshotslewis-jpg/Studyhub/releases). It updates itself from this repository.
-- **Android:** download **StudyHub.apk** from the latest `apk-…` release on the [Releases page](https://github.com/fabianhotshotslewis-jpg/Studyhub/releases).
+- **Android:** download **StudyHub.apk** from the newest "Study Hub Android build" release on the [Releases page](https://github.com/fabianhotshotslewis-jpg/Studyhub/releases).
 
 ## One-time setup
 
@@ -43,5 +43,5 @@ Get a free Gemini key at https://aistudio.google.com/apikey and paste it in **Mo
 Optional: a YouTube Data API key in the same place shows real videos in **Research → Media**.
 
 ## Builds
-- Windows: push a tag `v1.0.0`, `v1.0.1`, … (only needed when `desktop/` changes; page updates reach the installed app automatically).
-- Android: push a tag `apk-…` or run **Build Android APK** from the Actions tab.
+- Windows: builds automatically when `desktop/` or the icons change, or run **Build Windows app** from the Actions tab. Page updates reach the installed app automatically, so a new installer is rarely needed.
+- Android: builds automatically when the icons or the Android workflow change, or run **Build Android APK** from the Actions tab. The APK always loads the live web app, so it updates itself.

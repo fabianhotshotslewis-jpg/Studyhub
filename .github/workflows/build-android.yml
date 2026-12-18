@@ -2,7 +2,8 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    tags: ['apk-*']
+    branches: [main]
+    paths: ['icons/**', 'android-signing/**', '.github/workflows/build-android.yml']
 permissions:
   contents: write
 jobs:
@@ -61,3 +62,4 @@ jobs:
           name: Study Hub Android build ${{ github.run_number }}
           body: Download **StudyHub.apk** on your phone and open it to install. The app loads the latest Study Hub each time, so you only reinstall when a new APK is announced.
           files: StudyHub.apk
+          make_latest: false
