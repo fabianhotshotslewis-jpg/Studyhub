@@ -153,6 +153,7 @@ const PClaude={
  async saveKey(k,val){await this._col().doc(k).set({v:JSON.stringify(val),at:Date.now()})},
  hasAI(){return!!this._ai},
  async ai(prompt,{tier='default',onText}={}){const o={modelTier:tier};if(onText)o.onText=({text})=>onText(text);return(await this._ai(prompt,o)).text},
+ async aiText(prompt,{tier='default'}={}){return{text:await this.ai(prompt,{tier}),sources:[]}},
  async aiJSON(prompt,{tier='default'}={}){try{return await this._ai.json(prompt,{modelTier:tier})}catch(e){if(e&&e.code)throw e;return parseJSON(await this.ai(prompt,{tier}))}},
  canUpload(){return!!this._files},
  async upload(file){const a=await this._files.upload(file);return{id:a.id,size:a.sizeBytes}},
@@ -217,6 +218,10 @@ const PSelf={
   for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;try{const j=JSON.parse(line.slice(5));const t=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');if(t){out+=t;onText&&onText(out)}}catch(e){}}}
   return out},
  async ai(prompt,{tier='default',onText}={}){if(!this.hasAI())throw{code:'none'};return this._gem(this.model(tier),{contents:[{role:'user',parts:[{text:prompt}]}]},!!onText,onText)},
+ async aiText(prompt,{tier='default',search=false}={}){if(!this.hasAI())throw{code:'none'};const base={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:16384}};
+  if(search&&lsGet('sh_nosearch')!=='1'){try{const j=await this._gemRaw(this.model(tier),{...base,tools:[{google_search:{}}]});const cand=(j.candidates||[])[0]||{};const text=((cand.content&&cand.content.parts)||[]).map(p=>p.text||'').join('');const ch=(cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];if(text)return{text,sources:ch.map(x=>x.web).filter(Boolean).map(w=>({title:w.title||w.uri,url:w.uri})).slice(0,8)}}catch(e){if(e&&e.code==='bad_key')throw e}}
+  return{text:await this._gem(this.model(tier),base,false),sources:[]}},
+ async _gemRaw(model,body){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':this.key()},body:JSON.stringify(body)});if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status===429?'rate_limited':/API key|API_KEY/i.test(m)?'bad_key':'failed',message:m}}return r.json()},
  async aiJSON(prompt,{tier='default'}={}){if(!this.hasAI())throw{code:'none'};const t=await this._gem(this.model(tier),{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}},false);try{return JSON.parse(t)}catch(e){return parseJSON(t)}},
  async listModels(){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':this.key()}});if(!r.ok)throw{code:r.status===429?'rate_limited':'bad_key'};const j=await r.json();return(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/.test(m.name)).map(m=>m.name.replace('models/',''))},
  async transcribe(blob){const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});
@@ -1100,6 +1105,7 @@ R.lessons=function(){const q=(R.LS.q||'').toLowerCase(),all=S.lessons.filter(l=>
  const groups={};all.forEach(l=>{const k=l.cid||'_';(groups[k]=groups[k]||[]).push(l)});const total=S.lessons.filter(l=>!l.old).length;
  return`<div class="row"><h1>My lessons</h1><span class="sp"></span>${total?`<button class="b" data-act="lsexport">${Platform.canDownload()?'Download all':'Copy all'}</button>`:''}</div>
  <p class="sm mut">Every lesson the AI writes is kept here to read again, with your highlights. ${HOST==='self'?(Platform.ready?'They are saved in your account, so they stay through app updates and appear on your phone and computer.':'They are saved on this device. Sign in under More → Backup & settings to keep them in your account across devices.'):'They are saved with your Study Hub and stay through updates.'}</p>
+ <div class="card" style="margin-top:12px"><h2>Learn any topic</h2><p class="sm mut">Type any topic and get the same in-depth, researched lesson.</p><form id="lsany"><input name="t" placeholder="e.g. Earned value management on public projects" aria-label="Topic" required><div class="row" style="margin-top:8px"><div style="flex:1 1 200px"><select name="c" aria-label="Course"><option value="">No course</option>${S.courses.map(c=>`<option value="${c.id}">${esc(c.code)} · ${esc(c.name)}</option>`).join('')}</select></div><button class="b pri" ${R.LS.busy==='gen'||!Platform.hasAI()?'disabled':''}>${R.LS.busy==='gen'?'<span class="spin"></span> <span id="lsprog">'+esc(R.LS.prog||'')+'</span>':'Write lesson'}</button></div></form></div>
  ${seg()}<input id="lssearch" placeholder="Search lessons" value="${esc(R.LS.q)}" style="margin-top:12px" aria-label="Search lessons">
  ${Object.entries(groups).map(([cid,ls])=>{const c=S.courses.find(x=>x.id===cid);const code=c?c.code:(ls[0].ccode||'Course'),name=c?c.name:(ls[0].cname||'');return`<div class="card" style="margin-top:12px;border-top:6px solid ${esc(c?c.color:'#888')}"><span class="sm mut">${esc(code)}</span><h2>${esc(name)}</h2><ul class="list" style="margin-top:6px">${ls.map(l=>`<li class="clk" data-lsopen="${l.id}"><div class="sp"><h3>${esc(l.title)}</h3><span class="sm mut">${fmt(l.date)}${(l.hl||[]).length?` · ${l.hl.length} highlight${l.hl.length>1?'s':''}`:''}</span></div><span class="tag">Read</span></li>`).join('')}</ul></div>`}).join('')||`<div class="card empty" style="margin-top:12px">${total?'No lessons match.':'No lessons yet. Open Courses and tap Study on a topic to get your first one.'}</div>`}`};
 /* lesson reader */
@@ -1108,15 +1114,17 @@ R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?l
  const d=ls&&ls.data,i=m?c.modules.indexOf(m):-1,nx=m&&c.modules[i+1],pv=m&&c.modules[i-1],title=ls?ls.title:topicName(m.title);
  const head=`<div class="row"><button class="b" data-v="lessons">← My lessons</button><span class="sp"></span>${pv?`<button class="b" data-act="lsgo" data-mid="${pv.id}">‹ Prev</button>`:''}${nx?`<button class="b" data-act="lsgo" data-mid="${nx.id}">Next ›</button>`:''}</div>
  <p class="sm mut" style="margin:14px 0 4px">${esc(c?c.code+' · '+c.name:(ls.ccode||'')+' '+(ls.cname||''))}${m?' · '+esc((m.title.match(/^Week \d+/)||['Topic'])[0]):''}</p><h1>${esc(title)}</h1>`;
- if(!d)return head+(L.busy==='gen'?`<div class="card" style="margin-top:16px;text-align:center;padding:40px 18px"><span class="spin" style="width:28px;height:28px"></span><p>Writing your lesson… about 30–60 seconds.</p></div>`:`${aiOff()}<div class="card" style="margin-top:16px"><p>No lesson for this topic yet.</p>${B2('lsgen',false,'Write this lesson',undefined,!Platform.hasAI())}</div>`);
+ if(!d)return head+(L.busy==='gen'?`<div class="card" style="margin-top:16px;text-align:center;padding:40px 18px"><span class="spin" style="width:28px;height:28px"></span><p>Researching and writing an in-depth lesson. This takes about 2–4 minutes; you can keep using the app.</p><p class="sm mut" id="lsprog">${esc(L.prog||'')}</p></div>`:`${aiOff()}<div class="card" style="margin-top:16px"><p>No lesson for this topic yet.</p>${B2('lsgen',false,'Write this lesson',undefined,!Platform.hasAI())}</div>`);
  const books=lessonBooks(d),old=S.lessons.filter(x=>x.mid===ls.mid&&x.old&&x.mid);
  return head+`<p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · select any text to highlight it</p>
  <div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end you'll be able to</h2><ul style="margin:8px 0 0">${(d.objectives||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ul></div>
  ${d.overview?`<p style="font-size:17px;margin-top:16px;white-space:pre-wrap" data-hsec="ov">${hlBody(ls,'ov',d.overview)}</p>`:''}
- ${(d.sections||[]).map((s,k)=>`<div class="card" style="margin-top:12px"><h2>${esc(s.heading)}</h2><div class="note-body" style="margin-top:8px;line-height:1.7" data-hsec="s${k}">${hlBody(ls,'s'+k,s.body)}</div></div>`).join('')}
+ ${(d.sections||[]).map((s,k)=>`<div class="card" style="margin-top:12px"><h2>${esc(s.heading)}</h2><div class="note-body" style="margin-top:8px;line-height:1.7" data-hsec="s${k}">${hlBody(ls,'s'+k,s.body)}</div>${(s.sources||[]).length?`<details style="margin-top:8px"><summary class="sm mut" style="cursor:pointer">Web sources checked (${s.sources.length})</summary><ul class="sm">${s.sources.filter(x=>/^https:/.test(x.url)).map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul></details>`:''}</div>`).join('')}
  ${d.example?`<div class="card" style="margin-top:12px;border-left:6px solid var(--hl)"><span class="sm mut">Worked example</span><h2>${esc(d.example.title)}</h2><div class="note-body" style="margin-top:8px;line-height:1.7" data-hsec="ex">${hlBody(ls,'ex',d.example.body)}</div></div>`:''}
  ${(d.terms||[]).length?`<div class="card" style="margin-top:12px"><h2>Key terms</h2><dl style="margin:8px 0 0">${d.terms.map(t=>`<dt style="font-weight:600;margin-top:8px">${esc(t.term)}</dt><dd style="margin:2px 0 0">${esc(t.meaning)}</dd>`).join('')}</dl></div>`:''}
  ${(d.mistakes||[]).length?`<div class="card" style="margin-top:12px"><h2>Common mistakes</h2>${list(d.mistakes)}</div>`:''}
+ ${(d.debates||[]).length?`<div class="card" style="margin-top:12px"><h2>Debates and research directions</h2>${list(d.debates)}</div>`:''}
+ ${(d.research||[]).length?`<div class="card" style="margin-top:12px"><h2>Key research on this topic</h2><p class="sm mut">Real, highly cited publications found for this lesson.</p>${d.research.map((w,k)=>`<div class="res"><b>${esc(w.title)}</b><br><span class="sm mut">${esc(w.authors)} (${esc(w.year)})${w.venue?' · '+esc(w.venue):''} · cited ${esc(w.cites)}×</span><div class="links">${/^https:/.test(w.doi)?`<a href="${esc(w.doi)}" target="_blank" rel="noopener">Open ↗</a>`:''}<a href="#" data-act="lsrsave" data-k="${k}">Add to Readings</a></div></div>`).join('')}</div>`:''}
  ${(d.questions||[]).length?`<div class="card" style="margin-top:12px"><h2>Check your understanding</h2><p class="sm mut">Answer in your head or on paper first, then reveal.</p>${d.questions.map((q,k)=>`<div class="res"><b>${k+1}. ${esc(q.q)}</b><div style="margin-top:6px">${L.show[k]?`<p class="sm" style="margin:0;color:var(--ok)">${esc(q.a)}</p>`:`<button class="b" style="min-height:36px" data-act="lsans" data-k="${k}">Show answer</button>`}</div></div>`).join('')}</div>`:''}
  ${d.apply?`<div class="card" style="margin-top:12px"><h2>Apply it to your work</h2><p style="white-space:pre-wrap" data-hsec="ap">${hlBody(ls,'ap',d.apply)}</p><button class="b" data-act="lsnote">Write my answer as a note</button></div>`:''}
  <div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">Books for this topic</h2>${!d.books||!d.books.length?B2('lsbooks',L.busy==='books','Suggest books','',!Platform.hasAI()):''}</div>
@@ -1127,23 +1135,58 @@ R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?l
  <p class="sm mut" style="margin-bottom:0">Only free, legal copies are searched: public-domain and open-access books. Book suggestions come from the AI, so check titles and editions.</p></div>
  ${(ls.hl||[]).length?`<div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">My highlights (${ls.hl.length})</h2><button class="b" data-act="lshlnote">Save to Notes</button></div>${ls.hl.map((x,k)=>`<div class="res row" style="flex-wrap:nowrap;align-items:flex-start"><span class="sp" style="background:#ffe27a;color:#1d1a00;padding:4px 8px;border-radius:6px">${esc(x.t)}</span><button class="b" style="min-height:36px;padding:0 10px;flex:none" data-act="lshldel" data-k="${k}" aria-label="Remove highlight">×</button></div>`).join('')}</div>`:''}
  <div class="row" style="margin-top:16px"><button class="b hl" data-act="lscards">Make flashcards from this</button><button class="b" data-act="lstutor">Ask the tutor</button>${m?`<button class="b ${m.done?'':'pri'}" data-act="lsdone">${m.done?'✓ Done':'Mark this week done'}</button>`:''}</div>
- <div class="row" style="margin-top:8px">${m?`<button class="b" data-act="lsgen" ${L.busy?'disabled':''}>${L.busy==='gen'?'<span class="spin"></span>':'Write a new version'}</button>`:''}${old.length?`<span class="sm mut">${old.length} earlier version${old.length>1?'s':''} kept: ${old.map(o=>`<a href="#" data-lsopen="${o.id}">${fmt(o.date)}</a>`).join(', ')}</span>`:''}${ls.old?'<span class="tag due">Earlier version</span>':''}</div>
+ <div class="row" style="margin-top:8px">${m?`<button class="b" data-act="lsgen" ${L.busy?'disabled':''}>${L.busy==='gen'?'<span class="spin"></span> <span id="lsprog">'+esc(L.prog||'')+'</span>':(d.depth==='deep'?'Write a new version':'Rewrite as an in-depth lesson')}</button>`:''}${old.length?`<span class="sm mut">${old.length} earlier version${old.length>1?'s':''} kept: ${old.map(o=>`<a href="#" data-lsopen="${o.id}">${fmt(o.date)}</a>`).join(', ')}</span>`:''}${ls.old?'<span class="tag due">Earlier version</span>':''}</div>
  <div id="hlbar" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:8;gap:8px"><button class="b hl" data-act="lshl" style="box-shadow:0 6px 18px rgba(0,0,0,.25)">Highlight</button></div>`};
 const LESSON_JSON=`{"time":"estimated study time, e.g. About 2 hours","objectives":["4 learning objectives"],"overview":"2-3 sentence introduction","sections":[{"heading":"","body":"several paragraphs"}],"example":{"title":"","body":"a worked example or short case with numbers where relevant"},"terms":[{"term":"","meaning":""}],"mistakes":["3-4 common misconceptions or mistakes"],"questions":[{"q":"","a":"model answer, 2-4 sentences"}],"apply":"a short practical task applying this to the student's own projects","books":[{"title":"exact book title","authors":"","year":"","chapters":"which chapters or topics to read for this week","why":"one line"}]}`;
 const BOOKS_RULE='For books: list 3-5 real, well-known books for this topic (core textbooks, professional standards, and any genuinely free open textbooks), preferring the module readings. Only books you are confident exist with that exact title and author; never invent one.';
-async function genLesson(){const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return;if(!Platform.hasAI())return toast(AIOFF());L.busy='gen';L.lid='';render();
- const all=c.modules.map((x,i)=>(i+1)+'. '+topicName(x.title)).join('; '),reads=S.readings.filter(r=>r.cid===c.id).map(r=>r.ref).join(' | ');
- try{const v=await aiJSON(`You are an expert university lecturer writing the study material for one week of a master's module. The student is a practising construction project manager in Jamaica working on government school repair projects, studying on their own.
-MODULE: ${c.code} ${c.name}
-ALL WEEKS: ${all}
-THIS WEEK: ${topicName(m.title)}
-MODULE READINGS: ${reads||'none listed'}
-Write a complete, rigorous lesson for THIS WEEK at master's level (about 1,800-2,500 words in total): explain concepts properly, define terms, cover the main theories, frameworks or methods and their criticisms, and connect theory to practice. Use international standards and texts, and Jamaican or Caribbean public-sector construction examples where they help (school repairs, hurricane damage, public procurement), without inventing specific statistics, cases or quotations. Do not repeat other weeks' topics in depth. Plain text inside fields, short paragraphs, dash bullets allowed, no markdown symbols like # or **. ${BOOKS_RULE}
-Reply with only JSON:
-${LESSON_JSON}
-Use 4-6 sections and 5 questions.`,'complex');
-  if(!v||!v.sections||!v.sections.length)throw{};S.lessons.forEach(x=>{if(x.mid===m.id)x.old=true});S.lessons.push({id:uid(),mid:m.id,cid:c.id,ccode:c.code,cname:c.name,title:topicName(m.title),date:today(),data:v,hl:[]});save('lessons')}catch(e){toast(aiErr(e))}
- L.busy='';render()}
+/* deep lessons: research → outline → each section in depth → examples, terms, questions, books */
+async function topWorks(topic,extra){if(!Platform.canFetchWeb)return[];try{const r=await fetch('https://api.openalex.org/works?per-page=10&sort=cited_by_count:desc&filter=has_abstract:true&search='+encodeURIComponent(topic+(extra?' '+extra:'')));const j=await r.json();
+ return(j.results||[]).map(w=>{let abs='';if(w.abstract_inverted_index){const a=[];for(const[word,pos]of Object.entries(w.abstract_inverted_index))pos.forEach(i=>a[i]=word);abs=a.join(' ')}const au=(w.authorships||[]).map(x=>x.author&&x.author.display_name).filter(Boolean);
+  return{title:w.display_name||'',authors:au.slice(0,3).join(', ')+(au.length>3?' et al.':''),year:String(w.publication_year||''),venue:(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||'',doi:w.doi||'',cites:w.cited_by_count||0,abstract:abs.slice(0,600)}}).filter(w=>w.title)}catch(e){return[]}}
+function lsProg(t){R.LS.prog=t;const e=$('#lsprog');if(e)e.textContent=t}
+async function genLesson(spec){const L=R.LS;if(L.busy==='gen')return toast('A lesson is already being written');
+ let c,m,topic;if(spec&&spec.topic){c=S.courses.find(x=>x.id===spec.cid)||null;topic=spec.topic}else{c=S.courses.find(x=>x.id===L.cid);m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return;topic=topicName(m.title)}
+ if(!Platform.hasAI())return toast(AIOFF());L.busy='gen';L.prog='Starting…';if(m)L.lid='';render();
+ const ctx=`${c?`MODULE: ${c.code} ${c.name}\nALL WEEKS: ${c.modules.map((x,i)=>(i+1)+'. '+topicName(x.title)).join('; ')}\nMODULE READINGS: ${S.readings.filter(r=>r.cid===c.id).map(r=>r.ref).join(' | ')||'none'}\n`:''}TOPIC: ${topic}`;
+ const who='The student is a practising construction project manager in Jamaica (government school repair projects) studying a master\'s programme on their own, so the material must fully replace a university lecture and seminar.';
+ const style='Write in clear, rigorous academic English at master\'s level. Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
+ try{
+  lsProg('Researching the published literature…');const lit=await topWorks(topic,c?c.name:'');
+  const litTxt=lit.length?'KEY LITERATURE (real, highly cited works; cite these as (Author, Year) where relevant):\n'+lit.map((w,i)=>`[${i+1}] ${w.authors} (${w.year}) ${w.title}. ${w.venue}. Abstract: ${w.abstract}`).join('\n'):'';
+  const cite='Cite authors as (Surname, Year) only for works in the KEY LITERATURE list or foundational works you are certain exist (e.g. classic theories and their originators). Never invent studies, statistics, quotations or cases.';
+  lsProg('Planning the lesson…');
+  const plan=await aiJSON(`You are a senior university lecturer designing one week of a master's module. ${who}
+${ctx}
+${litTxt}
+Plan an in-depth lesson that covers the topic comprehensively: foundations and definitions, the main theories and models and who developed them, how they are applied, what the research evidence shows, critical debates and limitations, standards and practice, and the Jamaican/Caribbean public-sector construction context. Do not repeat other weeks' topics in depth.
+Reply with only JSON: {"time":"estimated study time, e.g. About 4 hours","objectives":["5-6 learning objectives using verbs like evaluate, analyse, apply"],"overview":"introduction of 150-250 words explaining why this topic matters and how the lesson is structured","sections":[{"heading":"","focus":"2-3 sentences on exactly what this section must cover"}]}
+Use 6-8 sections.`,'complex');
+  if(!plan||!plan.sections||!plan.sections.length)throw{};
+  const secs=[];
+  for(let i=0;i<plan.sections.length;i++){const s=plan.sections[i];lsProg(`Writing section ${i+1} of ${plan.sections.length}: ${s.heading}`);
+   const prompt=`You are a senior university lecturer writing one section of an in-depth master's lesson. ${who}
+${ctx}
+LESSON SECTIONS: ${plan.sections.map((x,k)=>(k+1)+'. '+x.heading).join('; ')}
+WRITE SECTION ${i+1}: ${s.heading}
+MUST COVER: ${s.focus}
+${litTxt}
+Write 700-1,000 words for this section only. Explain concepts fully as a lecturer would, define terms when first used, present the relevant theories or models and who developed them, summarise what research has found, give the main criticisms or competing views, and show how it applies in practice, including on public construction projects in Jamaica where it genuinely helps. Use a short illustrative example where useful. ${cite} ${style} Do not repeat the heading or write an introduction to the whole lesson.`;
+   let r=null;for(let a=0;a<2&&!r;a++){try{r=await Platform.aiText(prompt,{tier:'complex',search:true})}catch(e){if(a)throw e;await new Promise(o=>setTimeout(o,4000))}}
+   secs.push({heading:String(s.heading),body:String(r.text||'').trim(),sources:r.sources||[]})}
+  lsProg('Adding a worked case, key terms, questions and books…');
+  const extra=await aiJSON(`You are a senior university lecturer finishing an in-depth master's lesson. ${who}
+${ctx}
+LESSON SECTIONS: ${secs.map(x=>x.heading).join('; ')}
+${litTxt}
+${BOOKS_RULE} ${cite}
+Reply with only JSON: {"example":{"title":"","body":"a detailed worked example or case study of 400-600 words, with figures where relevant, set on a Jamaican public construction project (state clearly that it is illustrative)"},"terms":[{"term":"","meaning":"precise definition"}],"mistakes":["4-5 common misconceptions or mistakes, each with why it is wrong"],"debates":["3-4 open debates or research directions in this area, one or two sentences each"],"questions":[{"q":"","a":"model answer of 3-6 sentences"}],"apply":"a substantial practical task applying this to the student's own projects, with what a good answer would include","books":[{"title":"exact book title","authors":"","year":"","chapters":"which chapters or topics to read","why":"one line"}]}
+Give 10-14 terms and 7 questions: 5 short-answer and 2 essay-style exam questions.`,'complex');
+  const data={depth:'deep',time:plan.time,objectives:plan.objectives,overview:plan.overview,sections:secs,example:extra&&extra.example,terms:(extra&&extra.terms)||[],mistakes:(extra&&extra.mistakes)||[],debates:(extra&&extra.debates)||[],questions:(extra&&extra.questions)||[],apply:extra&&extra.apply,books:(extra&&extra.books)||[],research:lit.slice(0,8)};
+  if(m)S.lessons.forEach(x=>{if(x.mid===m.id)x.old=true});
+  const ls={id:uid(),mid:m?m.id:'',cid:c?c.id:'',ccode:c?c.code:'',cname:c?c.name:'',title:m?topic:String(spec.topic),date:today(),data,hl:[]};S.lessons.push(ls);save('lessons');
+  if(!m){L.lid=ls.id;L.cid=ls.cid;L.mid=''}
+ }catch(e){toast(aiErr(e))}
+ L.busy='';L.prog='';render();window.scrollTo(0,0)}
 async function suggestBooks(){const ls=curLesson();if(!ls||!Platform.hasAI())return toast(AIOFF());R.LS.busy='books';render();const c=C(ls.cid);
  try{const v=await aiJSON(`A master's student is studying "${ls.title}" in the module ${c.code} ${c.name}. ${BOOKS_RULE}
 Reply with only JSON: {"books":[{"title":"","authors":"","year":"","chapters":"which chapters or topics to read","why":"one line"}]}`,'default');if(!v||!v.books||!v.books.length)throw{};ls.data.books=v.books.map(b=>({title:String(b.title||''),authors:String(b.authors||''),year:String(b.year||''),chapters:String(b.chapters||''),why:String(b.why||'')}));save('lessons')}catch(e){toast(aiErr(e))}
@@ -1186,6 +1229,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data
   case'lshldel':ls.hl.splice(+d.k,1);save('lessons');return render();
   case'lshlnote':S.notes.push({id:uid(),cid:ls.cid,title:'Highlights: '+ls.title,body:ls.hl.map(h=>'- '+h.t).join('\n\n'),updated:today()});save('notes');return toast('Saved to Notes');
   case'lsgen':return genLesson();case'lsbooks':return suggestBooks();
+  case'lsrsave':{e.preventDefault();const w=ls.data.research[+d.k],ref=`${w.authors} (${w.year}) ${w.title}. ${w.venue}${w.doi?'. '+w.doi:''}`;if(S.readings.some(x=>x.ref===ref))return toast('Already in Readings');S.readings.push({id:uid(),cid:ls.cid,ref,status:'To read',notes:'Key research for "'+ls.title+'"'});save('readings');return toast('Added to Readings')}
   case'lsgo':Object.assign(L,{mid:d.mid,lid:'',show:{}});render();window.scrollTo(0,0);if(!lessonOf(d.mid)&&Platform.hasAI())genLesson();return;
   case'lsans':L.show[+d.k]=true;return render();
   case'lsdone':m.done=!m.done;save('courses');render();return toast(m.done?'Week ticked off':'Marked not done');
@@ -1198,10 +1242,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data
   case'lsnote':S.notes.push({id:uid(),cid:ls.cid,title:'Applying: '+ls.title,body:'TASK\n'+ls.data.apply+'\n\nMY ANSWER\n',updated:today()});save('notes');go('notes');return toast('Note created. Open it to write your answer.');
  }});
 document.addEventListener('input',e=>{if(e.target.id==='lssearch'){R.LS.q=e.target.value;const p=e.target.selectionStart;render();const s=$('#lssearch');s.focus();s.setSelectionRange(p,p)}});
+document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.preventDefault();const f=new FormData(e.target),t=String(f.get('t')||'').trim();if(t.length<3)return toast('Type a topic first');R.LS.cid=String(f.get('c')||'');R.LS.lid='';go('lesson');genLesson({topic:t,cid:R.LS.cid})});
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.21-1319';
+const APP_BUILD=/*BUILD*/'2026.12.21-1322';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
