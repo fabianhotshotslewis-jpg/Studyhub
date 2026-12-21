@@ -74,7 +74,7 @@ dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);background:va
 dialog::backdrop{background:rgba(10,12,30,.55)}
 dialog form{padding:20px}
 .note-body{white-space:pre-wrap;margin-top:6px}
-.subnav{margin:-4px 0 16px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}.subnav button{flex:none}
+.seg.subnav{margin:-4px 0 16px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}.subnav button{flex:none}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{min-height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--brand);color:light-dark(#fff,#11142a);border-color:var(--brand)}
 
@@ -263,8 +263,8 @@ const fmt=s=>s?new Date(s+'T12:00').toLocaleDateString(undefined,{weekday:'short
 const COLORS=['#22307a','#c2410c','#0f766e','#9d174d','#4d7c0f','#6d28d9','#b45309','#0369a1'];
 const KEYS=['courses','tasks','notes','cards','sessions','readings','library','projects','papers','media','quizzes','maps','refs','briefs','feedback','plans','meetings','settings','lessons'];
 const BOX=[1,2,4,8,16,32];
-const VIEWS=[['home','Today'],['courses','Courses'],['lesson','Lesson'],['tasks','Assignments'],['grades','Grades'],['notes','Notes'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['map','Concept map'],['voice','Voice notes'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['media','Media'],['refs','Citations'],['brief','Assignment helper'],['feedback','Draft feedback'],['planner','Weekly plan'],['timer','Timer'],['meetings','Supervisor log'],['share','Share'],['more','Backup']];
-const GROUPS=[['Today',['home']],['Courses',['courses','tasks','grades','lesson']],['Study',['notes','cards','quiz','tutor','map','voice']],['Research',['diss','readings','books','media','refs']],['Write',['brief','feedback']],['Plan',['planner','timer','meetings']],['More',['more','share']]];
+const VIEWS=[['home','Today'],['courses','Courses'],['lesson','Lesson'],['lessons','Lessons'],['reader','Reader'],['tasks','Assignments'],['grades','Grades'],['notes','Notes'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['map','Concept map'],['voice','Voice notes'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['media','Media'],['refs','Citations'],['brief','Assignment helper'],['feedback','Draft feedback'],['planner','Weekly plan'],['timer','Timer'],['meetings','Supervisor log'],['share','Share'],['more','Backup']];
+const GROUPS=[['Today',['home']],['Courses',['courses','tasks','grades','lesson']],['Study',['lessons','notes','cards','quiz','tutor','map','voice']],['Research',['diss','readings','books','media','refs','reader']],['Write',['brief','feedback']],['Plan',['planner','timer','meetings']],['More',['more','share']]];
 const lastIn={};
 
 function sample(){
@@ -313,10 +313,10 @@ const dueCards=(cid)=>S.cards.filter(c=>(!cid||cid==='all'||c.cid===cid)&&c.next
 
 function grp(v){return GROUPS.find(g=>g[1].includes(v))||GROUPS[0]}
 function renderTabs(){const g=grp(view);lastIn[g[0]]=view;$('#tabs').innerHTML=GROUPS.map(([n,vs])=>`<button data-v="${lastIn[n]||vs[0]}" aria-current="${n===g[0]}">${n}</button>`).join('')}
-function subnav(){const g=grp(view);if(g[1].length<2)return'';const L=Object.fromEntries(VIEWS);return`<div class="seg subnav" role="group" aria-label="${g[0]}">${g[1].filter(v=>v!=='lesson'||view==='lesson').map(v=>`<button data-v="${v}" aria-pressed="${v===view}">${L[v]}</button>`).join('')}</div>`}
+function subnav(){const g=grp(view);if(g[1].length<2)return'';const L=Object.fromEntries(VIEWS);return`<div class="seg subnav" role="group" aria-label="${g[0]}">${g[1].filter(v=>!['lesson','reader'].includes(v)||view===v).map(v=>`<button data-v="${v}" aria-pressed="${v===view}">${L[v]}</button>`).join('')}</div>`}
 function go(v){view=v;history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 
-function render(){renderTabs();const f=R[view]||R.home;$('#app').innerHTML=subnav()+(isSample?`<p class="sm mut" style="margin:0 0 12px">Showing sample content so you can see how it works — edit it or clear it under Backup.</p>`:'')+f();if(view==='map')drawMap()}
+function render(){renderTabs();const f=R[view]||R.home;$('#app').innerHTML=subnav()+(isSample?`<p class="sm mut" style="margin:0 0 12px">Showing sample content so you can see how it works — edit it or clear it under Backup.</p>`:'')+f();if(view==='map')drawMap();if(view==='reader')rdDraw()}
 
 const R={
 home(){
@@ -392,7 +392,7 @@ books(){
    <div class="row" style="margin-top:8px"><button class="b hl" data-act="addpdf" data-i="${i}">Add PDF</button><button class="b" data-act="savelink" data-i="${i}">Save to reading list</button></div></div>`).join('')}</div>`:''}
  <div class="row" style="margin-top:20px"><h2>My library</h2><span class="sp"></span><button class="b" data-act="addpdf">Upload a PDF</button></div>${seg()}
  <div class="card" style="margin-top:12px"><ul class="list">${lib.map(b=>`<li style="align-items:flex-start"><span class="dot" style="background:${esc(C(b.cid).color)};margin-top:6px"></span><div class="sp"><h3>${esc(b.title)}</h3><span class="sm mut">${esc(b.authors||'')}${b.source?` · ${esc(b.source)}`:''}${b.size?` · ${(b.size/1048576).toFixed(1)} MB`:''}</span>
-  <div class="links">${b.asset?`<a href="${esc(Platform.fileUrl(b.asset))}" target="_blank" rel="noopener">Open PDF ↗</a>`:`<a href="#" data-act="addpdf" data-lib="${b.id}">Attach PDF</a>`}<a href="#" data-act="dellib" data-id="${b.id}">Remove</a></div></div></li>`).join('')||'<li class="empty">Your saved textbooks will appear here.</li>'}</ul></div>
+  <div class="links">${b.asset?`<a href="#" data-read="${b.id}">Read in app</a><a href="${esc(Platform.fileUrl(b.asset))}" target="_blank" rel="noopener">Open PDF ↗</a>`:`<a href="#" data-act="addpdf" data-lib="${b.id}">Attach PDF</a>`}<a href="#" data-act="dellib" data-id="${b.id}">Remove</a></div></div></li>`).join('')||'<li class="empty">Your saved textbooks will appear here.</li>'}</ul></div>
  <input type="file" id="pdfin" accept="application/pdf,.pdf" hidden>`},
 timer(){
  const T=R.T;const m=Math.floor(T.left/60),s=T.left%60;const wk=addDays(today(),-6);
@@ -627,7 +627,7 @@ const inScope=(x,sc)=>sc==='all'||(x.cid&&x.cid===sc)||(x.pid&&'p:'+x.pid===sc);
 const scopeName=sc=>sc==='all'?'all my courses':sc.startsWith('p:')?'my dissertation on '+((S.projects.find(p=>'p:'+p.id===sc)||{}).topic||''):C(sc).name;
 function chunks(sc){const out=[],add=(label,text,go)=>{text=String(text||'').trim();for(let i=0;i<text.length;i+=1400)out.push({label,text:text.slice(i,i+1600),go})};
  S.notes.filter(x=>inScope(x,sc)).forEach(n=>add('Note: '+n.title,n.title+'\n'+n.body,'notes'));
- S.lessons.filter(x=>inScope(x,sc)).forEach(l=>add('Lesson: '+l.title,lessonText(l),'courses'));
+ S.lessons.filter(x=>!x.old&&inScope(x,sc)).forEach(l=>add('Lesson: '+l.title,lessonText(l),'courses'));
  S.papers.filter(x=>inScope(x,sc)).forEach(p=>{const a=p.analysis;add('Paper: '+(a?ay(p):p.title),a?`${p.title}. ${a.summary} Method: ${a.method}. Findings: ${(a.findings||[]).join('; ')}. Limitations: ${(a.limitations||[]).join('; ')}`:p.why||'','diss');if(p.text)add('Paper: '+p.title,p.text.slice(0,12000),'diss');if(TXT[p.id])add('Paper: '+p.title,TXT[p.id].slice(0,12000),'diss')});
  S.readings.filter(x=>inScope(x,sc)&&x.notes).forEach(r=>add('Reading: '+r.ref.slice(0,60),r.ref+'\n'+r.notes,'readings'));
  S.media.filter(x=>inScope(x,sc)&&x.digest).forEach(m=>add('Media: '+m.title,m.digest.summary+' '+(m.digest.keyPoints||[]).join('; '),'media'));
@@ -1079,54 +1079,125 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.model){lsSet('sh_model_'+t.dataset.model,t.value.trim());toast('Model saved')}if(t.dataset.yt){lsSet('sh_yt',t.value.trim());toast('YouTube key saved')}});
 
 /* ---------- lessons: the study material for each weekly topic ---------- */
-R.LS={cid:'',mid:'',busy:false,show:{}};
+R.LS={cid:'',mid:'',lid:'',busy:'',show:{},q:'',hlSel:-1,free:{}};
 const topicName=t=>String(t).replace(/^Week \d+\s*·[^—]*—\s*/,'');
-const lessonOf=mid=>S.lessons.find(l=>l.mid===mid);
+const lessonOf=mid=>S.lessons.filter(l=>l.mid===mid&&!l.old).slice(-1)[0];
 function nextTopic(){for(const c of S.courses)for(const m of c.modules)if(!m.done)return{c,m};return null}
-function openLesson(cid,mid){R.LS.cid=cid;R.LS.mid=mid;R.LS.show={};go('lesson');if(!lessonOf(mid)&&Platform.hasAI())genLesson()}
-R.lesson=function(){const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return R.courses();
- const ls=lessonOf(m.id),d=ls&&ls.data,i=c.modules.indexOf(m),nx=c.modules[i+1],pv=c.modules[i-1];
- const head=`<div class="row"><button class="b" data-v="courses">← ${esc(c.code)}</button><span class="sp"></span>${pv?`<button class="b" data-act="lsgo" data-mid="${pv.id}">‹ Prev</button>`:''}${nx?`<button class="b" data-act="lsgo" data-mid="${nx.id}">Next ›</button>`:''}</div>
- <p class="sm mut" style="margin:14px 0 4px">${esc(c.code)} · ${esc(c.name)} · ${esc((m.title.match(/^Week \d+/)||['Topic'])[0])}</p><h1>${esc(topicName(m.title))}</h1>`;
- if(!d)return head+(L.busy?`<div class="card" style="margin-top:16px;text-align:center;padding:40px 18px"><span class="spin" style="width:28px;height:28px"></span><p>Writing your lesson… about 30–60 seconds.</p></div>`:`${aiOff()}<div class="card" style="margin-top:16px"><p>No lesson for this topic yet.</p>${B2('lsgen',false,'Write this lesson',undefined,!Platform.hasAI())}</div>`);
- return head+`<p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · from what AI knows, so check key facts against your readings</p>
+function openLesson(cid,mid){Object.assign(R.LS,{cid,mid,lid:'',show:{},hlSel:-1});go('lesson');window.scrollTo(0,0);if(!lessonOf(mid)&&Platform.hasAI())genLesson()}
+function openLessonById(id){const l=S.lessons.find(x=>x.id===id);if(!l)return;Object.assign(R.LS,{cid:l.cid,mid:l.mid,lid:l.id,show:{},hlSel:-1});go('lesson');window.scrollTo(0,0)}
+function curLesson(){const L=R.LS;return L.lid?S.lessons.find(x=>x.id===L.lid):lessonOf(L.mid)}
+const lessonBooks=d=>d.books&&d.books.length?d.books:(d.reading||[]).map(r=>({title:String(r)}));
+/* highlights */
+function hlBody(ls,key,text){let h=esc(text);(ls.hl||[]).forEach((x,i)=>{if(x.s!==key)return;const t=esc(x.t);const k=h.indexOf(t);if(k>=0)h=h.slice(0,k)+`<mark data-hl="${i}" style="background:#ffe27a;color:#1d1a00;border-radius:3px;padding:0 1px;cursor:pointer">${t}</mark>`+h.slice(k+t.length)});return h}
+let hlLast=null;
+document.addEventListener('selectionchange',()=>{const bar=$('#hlbar');if(!bar)return;const sel=document.getSelection();let ok=false;
+ if(view==='lesson'&&sel&&!sel.isCollapsed){const a=sel.anchorNode&&(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement),f=sel.focusNode&&(sel.focusNode.nodeType===1?sel.focusNode:sel.focusNode.parentElement);const sa=a&&a.closest('[data-hsec]'),sf=f&&f.closest('[data-hsec]');const t=sel.toString().trim();if(sa&&sa===sf&&t.length>=3){hlLast={s:sa.dataset.hsec,t};ok=true}}
+ bar.style.display=ok?'flex':'none'});
+function addHighlight(){if(!hlLast)return;const ls=curLesson();if(!ls)return;{const el=document.querySelector('[data-hsec="'+hlLast.s+'"]'),full=el?el.textContent:'',i=full.indexOf(hlLast.t);if(i>=0){let st=i,en=i+hlLast.t.length;while(st>0&&/\w/.test(full[st-1]))st--;while(en<full.length&&/\w/.test(full[en]))en++;hlLast.t=full.slice(st,en).trim()}}ls.hl=ls.hl||[];if(!ls.hl.some(x=>x.s===hlLast.s&&x.t===hlLast.t))ls.hl.push(hlLast);hlLast=null;try{document.getSelection().removeAllRanges()}catch(e){}save('lessons');render();toast('Highlighted')}
+/* lessons library */
+R.lessons=function(){const q=(R.LS.q||'').toLowerCase(),all=S.lessons.filter(l=>!l.old&&(filt==='all'||l.cid===filt)&&(!q||(l.title+' '+lessonText(l)).toLowerCase().includes(q)));
+ const groups={};all.forEach(l=>{const k=l.cid||'_';(groups[k]=groups[k]||[]).push(l)});const total=S.lessons.filter(l=>!l.old).length;
+ return`<div class="row"><h1>My lessons</h1><span class="sp"></span>${total?`<button class="b" data-act="lsexport">${Platform.canDownload()?'Download all':'Copy all'}</button>`:''}</div>
+ <p class="sm mut">Every lesson the AI writes is kept here to read again, with your highlights. ${HOST==='self'?(Platform.ready?'They are saved in your account, so they stay through app updates and appear on your phone and computer.':'They are saved on this device. Sign in under More → Backup & settings to keep them in your account across devices.'):'They are saved with your Study Hub and stay through updates.'}</p>
+ ${seg()}<input id="lssearch" placeholder="Search lessons" value="${esc(R.LS.q)}" style="margin-top:12px" aria-label="Search lessons">
+ ${Object.entries(groups).map(([cid,ls])=>{const c=S.courses.find(x=>x.id===cid);const code=c?c.code:(ls[0].ccode||'Course'),name=c?c.name:(ls[0].cname||'');return`<div class="card" style="margin-top:12px;border-top:6px solid ${esc(c?c.color:'#888')}"><span class="sm mut">${esc(code)}</span><h2>${esc(name)}</h2><ul class="list" style="margin-top:6px">${ls.map(l=>`<li class="clk" data-lsopen="${l.id}"><div class="sp"><h3>${esc(l.title)}</h3><span class="sm mut">${fmt(l.date)}${(l.hl||[]).length?` · ${l.hl.length} highlight${l.hl.length>1?'s':''}`:''}</span></div><span class="tag">Read</span></li>`).join('')}</ul></div>`}).join('')||`<div class="card empty" style="margin-top:12px">${total?'No lessons match.':'No lessons yet. Open Courses and tap Study on a topic to get your first one.'}</div>`}`};
+/* lesson reader */
+R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?ls.cid:L.cid)),m=c&&c.modules.find(x=>x.id===(ls?ls.mid:L.mid));
+ if(!ls&&!m)return R.lessons();
+ const d=ls&&ls.data,i=m?c.modules.indexOf(m):-1,nx=m&&c.modules[i+1],pv=m&&c.modules[i-1],title=ls?ls.title:topicName(m.title);
+ const head=`<div class="row"><button class="b" data-v="lessons">← My lessons</button><span class="sp"></span>${pv?`<button class="b" data-act="lsgo" data-mid="${pv.id}">‹ Prev</button>`:''}${nx?`<button class="b" data-act="lsgo" data-mid="${nx.id}">Next ›</button>`:''}</div>
+ <p class="sm mut" style="margin:14px 0 4px">${esc(c?c.code+' · '+c.name:(ls.ccode||'')+' '+(ls.cname||''))}${m?' · '+esc((m.title.match(/^Week \d+/)||['Topic'])[0]):''}</p><h1>${esc(title)}</h1>`;
+ if(!d)return head+(L.busy==='gen'?`<div class="card" style="margin-top:16px;text-align:center;padding:40px 18px"><span class="spin" style="width:28px;height:28px"></span><p>Writing your lesson… about 30–60 seconds.</p></div>`:`${aiOff()}<div class="card" style="margin-top:16px"><p>No lesson for this topic yet.</p>${B2('lsgen',false,'Write this lesson',undefined,!Platform.hasAI())}</div>`);
+ const books=lessonBooks(d),old=S.lessons.filter(x=>x.mid===ls.mid&&x.old&&x.mid);
+ return head+`<p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · select any text to highlight it</p>
  <div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end you'll be able to</h2><ul style="margin:8px 0 0">${(d.objectives||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ul></div>
- ${d.overview?`<p style="font-size:17px;margin-top:16px">${esc(d.overview)}</p>`:''}
- ${(d.sections||[]).map(s=>`<div class="card" style="margin-top:12px"><h2>${esc(s.heading)}</h2><div class="note-body" style="margin-top:8px;line-height:1.65">${esc(s.body)}</div></div>`).join('')}
- ${d.example?`<div class="card" style="margin-top:12px;border-left:6px solid var(--hl)"><span class="sm mut">Worked example</span><h2>${esc(d.example.title)}</h2><div class="note-body" style="margin-top:8px;line-height:1.65">${esc(d.example.body)}</div></div>`:''}
+ ${d.overview?`<p style="font-size:17px;margin-top:16px;white-space:pre-wrap" data-hsec="ov">${hlBody(ls,'ov',d.overview)}</p>`:''}
+ ${(d.sections||[]).map((s,k)=>`<div class="card" style="margin-top:12px"><h2>${esc(s.heading)}</h2><div class="note-body" style="margin-top:8px;line-height:1.7" data-hsec="s${k}">${hlBody(ls,'s'+k,s.body)}</div></div>`).join('')}
+ ${d.example?`<div class="card" style="margin-top:12px;border-left:6px solid var(--hl)"><span class="sm mut">Worked example</span><h2>${esc(d.example.title)}</h2><div class="note-body" style="margin-top:8px;line-height:1.7" data-hsec="ex">${hlBody(ls,'ex',d.example.body)}</div></div>`:''}
  ${(d.terms||[]).length?`<div class="card" style="margin-top:12px"><h2>Key terms</h2><dl style="margin:8px 0 0">${d.terms.map(t=>`<dt style="font-weight:600;margin-top:8px">${esc(t.term)}</dt><dd style="margin:2px 0 0">${esc(t.meaning)}</dd>`).join('')}</dl></div>`:''}
  ${(d.mistakes||[]).length?`<div class="card" style="margin-top:12px"><h2>Common mistakes</h2>${list(d.mistakes)}</div>`:''}
  ${(d.questions||[]).length?`<div class="card" style="margin-top:12px"><h2>Check your understanding</h2><p class="sm mut">Answer in your head or on paper first, then reveal.</p>${d.questions.map((q,k)=>`<div class="res"><b>${k+1}. ${esc(q.q)}</b><div style="margin-top:6px">${L.show[k]?`<p class="sm" style="margin:0;color:var(--ok)">${esc(q.a)}</p>`:`<button class="b" style="min-height:36px" data-act="lsans" data-k="${k}">Show answer</button>`}</div></div>`).join('')}</div>`:''}
- ${d.apply?`<div class="card" style="margin-top:12px"><h2>Apply it to your work</h2><p>${esc(d.apply)}</p><button class="b" data-act="lsnote">Write my answer as a note</button></div>`:''}
- ${(d.reading||[]).length?`<div class="card" style="margin-top:12px"><h2>Read next</h2>${list(d.reading)}</div>`:''}
- <div class="row" style="margin-top:16px"><button class="b hl" data-act="lscards">Make flashcards from this</button><button class="b" data-act="lstutor">Ask the tutor</button><button class="b ${m.done?'':'pri'}" data-act="lsdone">${m.done?'✓ Done':'Mark this week done'}</button></div>
- <div class="row" style="margin-top:8px"><button class="b" data-act="lsgen" ${L.busy?'disabled':''}>${L.busy?'<span class="spin"></span>':'Rewrite this lesson'}</button></div>`};
-async function genLesson(){const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return;if(!Platform.hasAI())return toast(AIOFF());L.busy=true;render();
+ ${d.apply?`<div class="card" style="margin-top:12px"><h2>Apply it to your work</h2><p style="white-space:pre-wrap" data-hsec="ap">${hlBody(ls,'ap',d.apply)}</p><button class="b" data-act="lsnote">Write my answer as a note</button></div>`:''}
+ <div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">Books for this topic</h2>${!d.books||!d.books.length?B2('lsbooks',L.busy==='books','Suggest books','',!Platform.hasAI()):''}</div>
+ ${books.length?books.map((b,k)=>{const mine=S.library.find(x=>x.asset&&x.title.toLowerCase().includes(String(b.title).toLowerCase().slice(0,25)));const fr=L.free[ls.id+'|'+k];return`<div class="res"><h3>${esc(b.title)}</h3>${b.authors||b.year?`<span class="sm mut">${esc(b.authors||'')}${b.year?` (${esc(b.year)})`:''}</span>`:''}${b.chapters?`<p class="sm" style="margin:4px 0 0"><b>Read:</b> ${esc(b.chapters)}</p>`:''}${b.why?`<p class="sm mut" style="margin:2px 0 0">${esc(b.why)}</p>`:''}
+  <div class="row" style="margin-top:8px">${mine?`<button class="b pri" data-read="${mine.id}">Read in app</button>`:`<button class="b hl" data-act="lsfree" data-k="${k}" ${fr&&fr.busy?'disabled':''}>${fr&&fr.busy?'<span class="spin"></span> Searching…':'Find a free copy'}</button>`}<button class="b" data-act="lsread" data-k="${k}">Add to Readings</button></div>
+  ${fr&&!fr.busy?(fr.res.length?fr.res.map((r,j)=>`<div style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px"><b class="sm">${esc(r.title)}</b><br><span class="sm mut">${esc(r.authors)}${r.year?' · '+esc(r.year):''} · ${esc(r.source)}</span><div class="row" style="margin-top:6px">${r.pdf?`<button class="b pri" style="min-height:38px" data-act="lsdl" data-k="${k}" data-j="${j}">Download to app</button>`:''}${/^https:/.test(r.open||'')?`<a class="b" style="min-height:38px;display:inline-flex;align-items:center;text-decoration:none" href="${esc(r.open)}" target="_blank" rel="noopener">Open ↗</a>`:''}</div></div>`).join(''):`<p class="sm mut" style="margin:8px 0 0">${esc(fr.msg||'No free legal copy found. It may be in your university library, or try the links below.')}</p>`):''}
+  <div class="links">${srcLinks({title:b.title+(b.authors?' '+String(b.authors).split(/[,;&]/)[0]:''),source:''}).slice(0,3).map(([l,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>`).join('')}<a href="https://openlibrary.org/search?q=${q(b.title)}" target="_blank" rel="noopener">Open Library ↗</a></div></div>`}).join(''):'<p class="sm mut">No books listed yet.</p>'}
+ <p class="sm mut" style="margin-bottom:0">Only free, legal copies are searched: public-domain and open-access books. Book suggestions come from the AI, so check titles and editions.</p></div>
+ ${(ls.hl||[]).length?`<div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">My highlights (${ls.hl.length})</h2><button class="b" data-act="lshlnote">Save to Notes</button></div>${ls.hl.map((x,k)=>`<div class="res row" style="flex-wrap:nowrap;align-items:flex-start"><span class="sp" style="background:#ffe27a;color:#1d1a00;padding:4px 8px;border-radius:6px">${esc(x.t)}</span><button class="b" style="min-height:36px;padding:0 10px;flex:none" data-act="lshldel" data-k="${k}" aria-label="Remove highlight">×</button></div>`).join('')}</div>`:''}
+ <div class="row" style="margin-top:16px"><button class="b hl" data-act="lscards">Make flashcards from this</button><button class="b" data-act="lstutor">Ask the tutor</button>${m?`<button class="b ${m.done?'':'pri'}" data-act="lsdone">${m.done?'✓ Done':'Mark this week done'}</button>`:''}</div>
+ <div class="row" style="margin-top:8px">${m?`<button class="b" data-act="lsgen" ${L.busy?'disabled':''}>${L.busy==='gen'?'<span class="spin"></span>':'Write a new version'}</button>`:''}${old.length?`<span class="sm mut">${old.length} earlier version${old.length>1?'s':''} kept: ${old.map(o=>`<a href="#" data-lsopen="${o.id}">${fmt(o.date)}</a>`).join(', ')}</span>`:''}${ls.old?'<span class="tag due">Earlier version</span>':''}</div>
+ <div id="hlbar" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:8;gap:8px"><button class="b hl" data-act="lshl" style="box-shadow:0 6px 18px rgba(0,0,0,.25)">Highlight</button></div>`};
+const LESSON_JSON=`{"time":"estimated study time, e.g. About 2 hours","objectives":["4 learning objectives"],"overview":"2-3 sentence introduction","sections":[{"heading":"","body":"several paragraphs"}],"example":{"title":"","body":"a worked example or short case with numbers where relevant"},"terms":[{"term":"","meaning":""}],"mistakes":["3-4 common misconceptions or mistakes"],"questions":[{"q":"","a":"model answer, 2-4 sentences"}],"apply":"a short practical task applying this to the student's own projects","books":[{"title":"exact book title","authors":"","year":"","chapters":"which chapters or topics to read for this week","why":"one line"}]}`;
+const BOOKS_RULE='For books: list 3-5 real, well-known books for this topic (core textbooks, professional standards, and any genuinely free open textbooks), preferring the module readings. Only books you are confident exist with that exact title and author; never invent one.';
+async function genLesson(){const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return;if(!Platform.hasAI())return toast(AIOFF());L.busy='gen';L.lid='';render();
  const all=c.modules.map((x,i)=>(i+1)+'. '+topicName(x.title)).join('; '),reads=S.readings.filter(r=>r.cid===c.id).map(r=>r.ref).join(' | ');
  try{const v=await aiJSON(`You are an expert university lecturer writing the study material for one week of a master's module. The student is a practising construction project manager in Jamaica working on government school repair projects, studying on their own.
 MODULE: ${c.code} ${c.name}
 ALL WEEKS: ${all}
 THIS WEEK: ${topicName(m.title)}
 MODULE READINGS: ${reads||'none listed'}
-Write a complete, rigorous lesson for THIS WEEK at master's level (about 1,800-2,500 words in total): explain concepts properly, define terms, cover the main theories, frameworks or methods and their criticisms, and connect theory to practice. Use international standards and texts, and Jamaican or Caribbean public-sector construction examples where they help (school repairs, hurricane damage, public procurement), without inventing specific statistics, cases or quotations. Do not repeat other weeks' topics in depth. Plain text inside fields, short paragraphs, dash bullets allowed, no markdown symbols like # or **.
+Write a complete, rigorous lesson for THIS WEEK at master's level (about 1,800-2,500 words in total): explain concepts properly, define terms, cover the main theories, frameworks or methods and their criticisms, and connect theory to practice. Use international standards and texts, and Jamaican or Caribbean public-sector construction examples where they help (school repairs, hurricane damage, public procurement), without inventing specific statistics, cases or quotations. Do not repeat other weeks' topics in depth. Plain text inside fields, short paragraphs, dash bullets allowed, no markdown symbols like # or **. ${BOOKS_RULE}
 Reply with only JSON:
-{"time":"estimated study time, e.g. About 2 hours","objectives":["4 learning objectives"],"overview":"2-3 sentence introduction","sections":[{"heading":"","body":"several paragraphs"}],"example":{"title":"","body":"a worked example or short case with numbers where relevant"},"terms":[{"term":"","meaning":""}],"mistakes":["3-4 common misconceptions or mistakes"],"questions":[{"q":"","a":"model answer, 2-4 sentences"}],"apply":"a short practical task applying this to the student's own projects","reading":["2-4 specific chapters or sources to read next, from the module readings where possible"]}
+${LESSON_JSON}
 Use 4-6 sections and 5 questions.`,'complex');
-  if(!v||!v.sections||!v.sections.length)throw{};S.lessons=S.lessons.filter(x=>x.mid!==m.id);S.lessons.push({id:uid(),mid:m.id,cid:c.id,title:topicName(m.title),date:today(),data:v});save('lessons')}catch(e){toast(aiErr(e))}
- L.busy=false;render()}
+  if(!v||!v.sections||!v.sections.length)throw{};S.lessons.forEach(x=>{if(x.mid===m.id)x.old=true});S.lessons.push({id:uid(),mid:m.id,cid:c.id,ccode:c.code,cname:c.name,title:topicName(m.title),date:today(),data:v,hl:[]});save('lessons')}catch(e){toast(aiErr(e))}
+ L.busy='';render()}
+async function suggestBooks(){const ls=curLesson();if(!ls||!Platform.hasAI())return toast(AIOFF());R.LS.busy='books';render();const c=C(ls.cid);
+ try{const v=await aiJSON(`A master's student is studying "${ls.title}" in the module ${c.code} ${c.name}. ${BOOKS_RULE}
+Reply with only JSON: {"books":[{"title":"","authors":"","year":"","chapters":"which chapters or topics to read","why":"one line"}]}`,'default');if(!v||!v.books||!v.books.length)throw{};ls.data.books=v.books.map(b=>({title:String(b.title||''),authors:String(b.authors||''),year:String(b.year||''),chapters:String(b.chapters||''),why:String(b.why||'')}));save('lessons')}catch(e){toast(aiErr(e))}
+ R.LS.busy='';render()}
+/* find free, legal copies of a book */
+async function findFree(book){const t=String(book.title||''),a=String(book.authors||'').split(/[,;&]/)[0].trim(),out=[];const words=t.toLowerCase().split(/\W+/).filter(w=>w.length>3);
+ const near=x=>{const s=String(x||'').toLowerCase();return words.length?words.filter(w=>s.includes(w)).length/words.length>=0.6:true};
+ const tryJ=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
+ await Promise.all([
+  tryJ('https://openlibrary.org/search.json?limit=8&fields=title,author_name,first_publish_year,ia,ebook_access,key&q='+q(t+(a?' '+a:''))).then(j=>(j.docs||[]).forEach(x=>{if(x.ebook_access==='public'&&x.ia&&x.ia[0]&&near(x.title))out.push({title:x.title,authors:(x.author_name||[]).slice(0,3).join(', '),year:x.first_publish_year||'',source:'Internet Archive (public domain)',ia:x.ia[0],pdf:'ia:'+x.ia[0],open:'https://archive.org/details/'+x.ia[0]})})).catch(()=>{}),
+  tryJ('https://api.openalex.org/works?per-page=8&filter=type:book,is_oa:true&search='+q(t)).then(j=>(j.results||[]).forEach(w=>{if(!near(w.display_name))return;const pdf=(w.best_oa_location&&w.best_oa_location.pdf_url)||'';out.push({title:w.display_name,authors:(w.authorships||[]).map(x=>x.author&&x.author.display_name).filter(Boolean).slice(0,3).join(', '),year:w.publication_year||'',source:'Open-access book',pdf,open:(w.open_access&&w.open_access.oa_url)||w.doi||''})})).catch(()=>{}),
+  tryJ('https://www.googleapis.com/books/v1/volumes?filter=free-ebooks&maxResults=8&q='+q('intitle:'+t+(a?' inauthor:'+a:''))).then(j=>(j.items||[]).forEach(v=>{const i=v.volumeInfo||{},ac=v.accessInfo||{};if(!near(i.title))return;out.push({title:i.title+(i.subtitle?': '+i.subtitle:''),authors:(i.authors||[]).slice(0,3).join(', '),year:(i.publishedDate||'').slice(0,4),source:'Google Books (free)',pdf:(ac.pdf&&ac.pdf.downloadLink)||'',open:ac.webReaderLink||i.previewLink||''})})).catch(()=>{})]);
+ const seen=new Set();return out.filter(r=>{const k=(r.title+r.year).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,6)}
+/* in-app PDF reader */
+R.RD={id:'',page:1,scale:1,total:0,busy:false,err:''};const PDFC={};
+R.reader=function(){const D=R.RD,b=S.library.find(x=>x.id===D.id);if(!b)return R.books();
+ return`<div class="row"><button class="b" data-v="books">← Library</button><span class="sp"></span><button class="b" data-act="rdzoom" data-z="-1" aria-label="Zoom out">−</button><button class="b" data-act="rdzoom" data-z="1" aria-label="Zoom in">+</button></div>
+ <h1 style="margin-top:12px;font-size:24px">${esc(b.title)}</h1>${b.authors?`<p class="sm mut" style="margin:4px 0 0">${esc(b.authors)}</p>`:''}
+ <div class="row" style="margin-top:12px;position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0"><button class="b" data-act="rdpg" data-d="-1">‹ Prev</button><span class="sp" style="text-align:center"><input id="rdpage" type="number" inputmode="numeric" min="1" value="${D.page}" style="width:80px;text-align:center;display:inline-block" aria-label="Page"> <span class="mut">of ${D.total||'…'}</span></span><button class="b" data-act="rdpg" data-d="1">Next ›</button></div>
+ ${D.err?`<p class="warn">${esc(D.err)}</p>`:''}<div id="rdwrap" style="margin-top:8px;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:60vh;display:grid;place-items:center">${D.busy?'<span class="spin" style="width:28px;height:28px"></span>':''}<canvas id="rdcv" style="max-width:none;display:block"></canvas></div>`};
+async function rdDraw(){const D=R.RD,b=S.library.find(x=>x.id===D.id);if(!b||view!=='reader'||D.err)return;
+ try{if(!PDFC[b.id]){D.busy=true;const lib=await loadPdf();PDFC[b.id]=await lib.getDocument({data:await Platform.fileBytes(b.asset)}).promise;D.busy=false;D.total=PDFC[b.id].numPages;render();return}
+  const doc=PDFC[b.id];D.total=doc.numPages;D.page=Math.min(Math.max(1,D.page),doc.numPages);const pg=await doc.getPage(D.page),wrap=$('#rdwrap'),cv=$('#rdcv');if(!wrap||!cv)return;
+  const base=pg.getViewport({scale:1}),fit=(wrap.clientWidth-16)/base.width,sc=fit*D.scale,dpr=Math.min(window.devicePixelRatio||1,2),vp=pg.getViewport({scale:sc*dpr});
+  cv.width=vp.width;cv.height=vp.height;cv.style.width=(vp.width/dpr)+'px';cv.style.height=(vp.height/dpr)+'px';await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+  if(b.page!==D.page){b.page=D.page;save('library')}}catch(e){D.busy=false;D.err='Could not open this PDF here. Try "Open PDF" in your library instead.';render()}}
+function openReader(id){const b=S.library.find(x=>x.id===id);if(!b)return;Object.assign(R.RD,{id,page:b.page||1,scale:1,total:0,err:''});go('reader');window.scrollTo(0,0)}
 function lessonText(l){const d=l.data;return[l.title,d.overview,...(d.sections||[]).map(s=>s.heading+'\n'+s.body),d.example?d.example.title+'\n'+d.example.body:'',(d.terms||[]).map(t=>t.term+': '+t.meaning).join('\n')].join('\n\n')}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data-study]');if(!t||t.closest('#dform'))return;const d=t.dataset;
+function lessonExport(){return S.lessons.filter(l=>!l.old).map(l=>{const d=l.data,c=S.courses.find(x=>x.id===l.cid);return[`${(c?c.code:l.ccode)||''} ${(c?c.name:l.cname)||''}`.trim(),l.title.toUpperCase(),'Written '+fmt(l.date),'',d.overview||'',...(d.sections||[]).map(s=>s.heading.toUpperCase()+'\n'+s.body),d.example?'WORKED EXAMPLE: '+d.example.title+'\n'+d.example.body:'',(d.terms||[]).length?'KEY TERMS\n'+d.terms.map(t=>'- '+t.term+': '+t.meaning).join('\n'):'',(d.questions||[]).length?'CHECK YOUR UNDERSTANDING\n'+d.questions.map((x,i)=>`${i+1}. ${x.q}\n   Answer: ${x.a}`).join('\n'):'',d.apply?'APPLY IT\n'+d.apply:'',lessonBooks(d).length?'BOOKS\n'+lessonBooks(d).map(b=>'- '+b.title+(b.authors?' — '+b.authors:'')+(b.chapters?' ('+b.chapters+')':'')).join('\n'):'',(l.hl||[]).length?'MY HIGHLIGHTS\n'+l.hl.map(h=>'- '+h.t).join('\n'):''].filter(Boolean).join('\n\n')}).join('\n\n==========\n\n')}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data-study],[data-lsopen],[data-read],[data-hl]');if(!t||t.closest('#dform'))return;const d=t.dataset;
  if(d.study){e.preventDefault();const[c,m]=d.study.split('|');return openLesson(c,m)}
- if(view!=='lesson')return;const L=R.LS,c=S.courses.find(x=>x.id===L.cid),m=c&&c.modules.find(x=>x.id===L.mid),ls=m&&lessonOf(m.id);
+ if(d.lsopen){e.preventDefault();return openLessonById(d.lsopen)}
+ if(d.read){e.preventDefault();return openReader(d.read)}
+ if(view==='reader'){const D=R.RD;if(d.act==='rdpg'){D.page+=+d.d;rdDraw();const p=$('#rdpage');if(p)p.value=D.page;return}if(d.act==='rdzoom'){D.scale=Math.max(.5,Math.min(3,D.scale*(+d.z>0?1.25:.8)));return rdDraw()}return}
+ if(view==='lessons'&&d.act==='lsexport'){const txt=lessonExport();return Platform.canDownload()?dl('study-hub-lessons-'+today()+'.txt',txt):copyT(txt,'All lessons copied')}
+ if(view!=='lesson')return;const L=R.LS,ls=curLesson(),c=ls?C(ls.cid):null,m=ls&&S.courses.find(x=>x.id===ls.cid)?.modules.find(x=>x.id===ls.mid);
+ if(d.hl!==undefined&&t.tagName==='MARK'){return toast('Tap × next to it under My highlights to remove')}
  switch(d.act){
-  case'lsgen':return genLesson();
-  case'lsgo':L.mid=d.mid;L.show={};render();window.scrollTo(0,0);if(!lessonOf(d.mid)&&Platform.hasAI())genLesson();return;
+  case'lshl':return addHighlight();
+  case'lshldel':ls.hl.splice(+d.k,1);save('lessons');return render();
+  case'lshlnote':S.notes.push({id:uid(),cid:ls.cid,title:'Highlights: '+ls.title,body:ls.hl.map(h=>'- '+h.t).join('\n\n'),updated:today()});save('notes');return toast('Saved to Notes');
+  case'lsgen':return genLesson();case'lsbooks':return suggestBooks();
+  case'lsgo':Object.assign(L,{mid:d.mid,lid:'',show:{}});render();window.scrollTo(0,0);if(!lessonOf(d.mid)&&Platform.hasAI())genLesson();return;
   case'lsans':L.show[+d.k]=true;return render();
   case'lsdone':m.done=!m.done;save('courses');render();return toast(m.done?'Week ticked off':'Marked not done');
-  case'lscards':{const dd=ls.data,have=new Set(S.cards.filter(x=>x.cid===c.id).map(x=>x.q));let n=0;(dd.terms||[]).forEach(t=>{const q='What is meant by "'+t.term+'"?';if(!have.has(q)){S.cards.push({id:uid(),cid:c.id,q,a:String(t.meaning),box:1,next:today()});n++}});(dd.questions||[]).forEach(x=>{if(!have.has(x.q)){S.cards.push({id:uid(),cid:c.id,q:String(x.q),a:String(x.a),box:1,next:today()});n++}});save('cards');return toast(n+' flashcards added to '+c.code)}
-  case'lstutor':R.TU.sc=c.id;go('tutor');return tutorAsk('I have just studied "'+ls.title+'". Ask me three probing questions one at a time to test whether I really understand it, starting with the first.');
-  case'lsnote':S.notes.push({id:uid(),cid:c.id,title:'Applying: '+ls.title,body:'TASK\n'+ls.data.apply+'\n\nMY ANSWER\n',updated:today()});save('notes');go('notes');return toast('Note created. Open it to write your answer.');
+  case'lsread':{const b=lessonBooks(ls.data)[+d.k];const ref=(b.authors?b.authors+' ':'')+(b.year?'('+b.year+') ':'')+b.title;if(S.readings.some(r=>r.ref===ref))return toast('Already in Readings');S.readings.push({id:uid(),cid:ls.cid,ref,status:'To read',notes:(b.chapters?'For "'+ls.title+'": '+b.chapters:'')});save('readings');return toast('Added to Readings')}
+  case'lsfree':{const k=ls.id+'|'+d.k,b=lessonBooks(ls.data)[+d.k];if(!Platform.canFetchWeb){L.free[k]={busy:false,res:[],msg:'Searching for free copies works in the Study Hub app (web, Windows or Android). Use the links below here.'};return render()}
+   L.free[k]={busy:true,res:[]};render();findFree(b).then(res=>{L.free[k]={busy:false,res};render()}).catch(()=>{L.free[k]={busy:false,res:[],msg:'Search failed. Check your connection and try again.'};render()});return}
+  case'lsdl':{const r=L.free[ls.id+'|'+d.k].res[+d.j];toast('Downloading…');(async()=>{let u=r.pdf;if(u.startsWith('ia:')){const id=u.slice(3);const j=await(await fetch('https://archive.org/metadata/'+encodeURIComponent(id))).json();const f=(j.files||[]).filter(x=>/\.pdf$/i.test(x.name)).sort((a,b)=>(/text pdf/i.test(b.format)?1:0)-(/text pdf/i.test(a.format)?1:0)||(+a.size||0)-(+b.size||0))[0];if(!f)throw{};u='https://archive.org/download/'+encodeURIComponent(id)+'/'+encodeURIComponent(f.name)}return Platform.fetchPdf(u)})().then(f=>{pendingPdf={book:{title:r.title,authors:r.authors,source:r.source,license:'Free'}};const keep=filt;filt=ls.cid;return uploadPdf(f).finally(()=>{filt=keep})}).catch(()=>toast('That copy could not be downloaded here. Tap Open, download it yourself, then use Upload a PDF in Books.'));return}
+  case'lscards':{const dd=ls.data,have=new Set(S.cards.filter(x=>x.cid===ls.cid).map(x=>x.q));let n=0;(dd.terms||[]).forEach(t=>{const q='What is meant by "'+t.term+'"?';if(!have.has(q)){S.cards.push({id:uid(),cid:ls.cid,q,a:String(t.meaning),box:1,next:today()});n++}});(dd.questions||[]).forEach(x=>{if(!have.has(x.q)){S.cards.push({id:uid(),cid:ls.cid,q:String(x.q),a:String(x.a),box:1,next:today()});n++}});(ls.hl||[]).forEach(h=>{const q='Explain: "'+h.t.slice(0,140)+(h.t.length>140?'…':'')+'"';if(!have.has(q)){S.cards.push({id:uid(),cid:ls.cid,q,a:h.t,box:1,next:today()});n++}});save('cards');return toast(n+' flashcards added to '+c.code)}
+  case'lstutor':R.TU.sc=ls.cid;go('tutor');return tutorAsk('I have just studied "'+ls.title+'". Ask me three probing questions one at a time to test whether I really understand it, starting with the first.');
+  case'lsnote':S.notes.push({id:uid(),cid:ls.cid,title:'Applying: '+ls.title,body:'TASK\n'+ls.data.apply+'\n\nMY ANSWER\n',updated:today()});save('notes');go('notes');return toast('Note created. Open it to write your answer.');
  }});
+document.addEventListener('input',e=>{if(e.target.id==='lssearch'){R.LS.q=e.target.value;const p=e.target.selectionStart;render();const s=$('#lssearch');s.focus();s.setSelectionRange(p,p)}});
+document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* forms */
 const STAT=['Not started','Drafting','Submitted','Graded'];
