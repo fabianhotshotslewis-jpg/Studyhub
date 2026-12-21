@@ -135,7 +135,7 @@ dialog form{padding:20px}
 function AIOFF(){return HOST==='self'?'Add your free Gemini key in More → Backup & settings to use the AI features.':'AI is not available in this view. Open Study Hub from your Claude account to use it.'}
 function parseJSON(t){return JSON.parse((String(t).match(/[\[{][\s\S]*[\]}]/)||['null'])[0])}
 const PClaude={
- name:'claude',ready:false,canFetchWeb:false,maxUpload:20*1048576,syncLabel:'Synced to your account',
+ name:'claude',onWait:null,ready:false,canFetchWeb:false,maxUpload:20*1048576,syncLabel:'Synced to your account',
  _db:null,_uid:null,_ai:null,_files:null,
  async init(){
   if(!window.claude||!window.claude.use)return false;
@@ -210,18 +210,29 @@ const PSelf={
  /* AI */
  key(){return lsGet('sh_gemini')},model(t){return lsGet('sh_model_'+t)||GEM_DEF[t]||GEM_DEF.default},
  hasAI(){return!!this.key()},
- async _gem(model,body,stream,onText){const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+(stream?':streamGenerateContent?alt=sse':':generateContent');
-  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':this.key()},body:JSON.stringify(body)});
-  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status===429?'rate_limited':(r.status===400||r.status===401||r.status===403)&&/key|permission|API_KEY/i.test(m)?'bad_key':r.status===404?'bad_model':'failed',message:m}}
+ /* every Gemini request goes through here: spaced out to stay under the free per-minute limit,
+    waits and retries when Google says to slow down, and switches to Flash-Lite if a model's daily allowance runs out */
+ _last:0,_gap:6000,onWait:null,_down:{},
+ async _post(model,body,stream,once){const LITE='gemini-flash-lite-latest',sleep=t=>new Promise(o=>setTimeout(o,t));
+  for(let a=0;a<6;a++){const w=this._last+this._gap-Date.now();if(w>0)await sleep(w);this._last=Date.now();const mdl=this._down[model]||model;
+   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+(stream?':streamGenerateContent?alt=sse':':generateContent'),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':this.key()},body:JSON.stringify(body)});
+   if(r.ok)return r;let j={};try{j=await r.json()}catch(e){}const m=(j.error&&j.error.message)||'',det=JSON.stringify((j.error&&j.error.details)||[]);
+   if(r.status===429){if(once)throw{code:'rate_limited',message:m};const daily=/PerDay|per day|daily/i.test(m+det);
+    if(daily){if(mdl!==LITE){this._down[model]=LITE;this.onWait&&this.onWait('switch');continue}throw{code:'daily',message:m}}
+    const rd=(det.match(/"retryDelay":"([\d.]+)s"/)||[])[1];const wait=Math.min(Math.max(rd?(+rd+2)*1000:15000*(a+1),5000),70000);this.onWait&&this.onWait(Math.round(wait/1000));await sleep(wait);continue}
+   if(r.status>=500&&a<2){await sleep(5000);continue}
+   throw{code:(r.status===400||r.status===401||r.status===403)&&/key|permission|API_KEY/i.test(m)?'bad_key':r.status===404?'bad_model':'failed',message:m}}
+  throw{code:'rate_limited'}},
+ async _gem(model,body,stream,onText){const r=await this._post(model,body,stream);
   if(!stream){const j=await r.json();return((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('')}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='';
   for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;try{const j=JSON.parse(line.slice(5));const t=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');if(t){out+=t;onText&&onText(out)}}catch(e){}}}
   return out},
  async ai(prompt,{tier='default',onText}={}){if(!this.hasAI())throw{code:'none'};return this._gem(this.model(tier),{contents:[{role:'user',parts:[{text:prompt}]}]},!!onText,onText)},
  async aiText(prompt,{tier='default',search=false}={}){if(!this.hasAI())throw{code:'none'};const base={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:16384}};
-  if(search&&lsGet('sh_nosearch')!=='1'){try{const j=await this._gemRaw(this.model(tier),{...base,tools:[{google_search:{}}]});const cand=(j.candidates||[])[0]||{};const text=((cand.content&&cand.content.parts)||[]).map(p=>p.text||'').join('');const ch=(cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];if(text)return{text,sources:ch.map(x=>x.web).filter(Boolean).map(w=>({title:w.title||w.uri,url:w.uri})).slice(0,8)}}catch(e){if(e&&e.code==='bad_key')throw e}}
+  if(search&&!this._noSearch&&lsGet('sh_nosearch')!=='1'){try{const j=await this._gemRaw(this.model(tier),{...base,tools:[{google_search:{}}]});const cand=(j.candidates||[])[0]||{};const text=((cand.content&&cand.content.parts)||[]).map(p=>p.text||'').join('');const ch=(cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[];if(text)return{text,sources:ch.map(x=>x.web).filter(Boolean).map(w=>({title:w.title||w.uri,url:w.uri})).slice(0,8)}}catch(e){if(e&&e.code==='bad_key')throw e;if(e&&e.code==='rate_limited')this._noSearch=true}}
   return{text:await this._gem(this.model(tier),base,false),sources:[]}},
- async _gemRaw(model,body){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':this.key()},body:JSON.stringify(body)});if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status===429?'rate_limited':/API key|API_KEY/i.test(m)?'bad_key':'failed',message:m}}return r.json()},
+ async _gemRaw(model,body){return(await this._post(model,body,false,true)).json()},
  async aiJSON(prompt,{tier='default'}={}){if(!this.hasAI())throw{code:'none'};const t=await this._gem(this.model(tier),{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}},false);try{return JSON.parse(t)}catch(e){return parseJSON(t)}},
  async listModels(){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':this.key()}});if(!r.ok)throw{code:r.status===429?'rate_limited':'bad_key'};const j=await r.json();return(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/.test(m.name)).map(m=>m.name.replace('models/',''))},
  async transcribe(blob){const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});
@@ -461,7 +472,7 @@ const q=s=>encodeURIComponent(s);
 const DBS=s=>[['Google Scholar','https://scholar.google.com/scholar?q='+q(s)],['Semantic Scholar','https://www.semanticscholar.org/search?q='+q(s)],['CORE (free PDFs)','https://core.ac.uk/search?q='+q(s)],['BASE','https://www.base-search.net/Search/Results?lookfor='+q(s)]];
 const ay=a=>a?((String(a.authors||'').split(/,|&| and /)[0]||'').trim().split(' ').pop()+(String(a.authors||'').match(/,|&| and /)?' et al.':'')+' ('+(a.year||'n.d.')+')'):'';
 async function aiJSON(prompt,tier){if(!Platform.hasAI())throw{code:'none'};return Platform.aiJSON(prompt,{tier})}
-function aiErr(e){return e&&e.code==='none'?AIOFF():e&&e.code==='bad_key'?'Your Gemini key was rejected. Check it in More → Backup & settings.':e&&e.code==='bad_model'?'That AI model name was not found. Pick another in More → Backup & settings.':e&&e.code==='rate_limited'?'Too many AI requests just now. Wait a minute and try again.':e&&e.code==='not_granted'?'The app needs your permission to use Claude. Try again and allow it.':'That did not work this time. Please try again.'}
+function aiErr(e){return e&&e.code==='daily'?'You have used today\'s free Gemini allowance. It resets every 24 hours, so try again tomorrow. For more, turn on billing for your key in Google AI Studio.':e&&e.code==='none'?AIOFF():e&&e.code==='bad_key'?'Your Gemini key was rejected. Check it in More → Backup & settings.':e&&e.code==='bad_model'?'That AI model name was not found. Pick another in More → Backup & settings.':e&&e.code==='rate_limited'?'Too many AI requests just now. Wait a minute and try again.':e&&e.code==='not_granted'?'The app needs your permission to use Claude. Try again and allow it.':'That did not work this time. Please try again.'}
 let pdfReady=null;
 function loadPdf(){if(pdfReady)return pdfReady;const add=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});const b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
  pdfReady=add(b+'pdf.min.js').then(()=>add(b+'pdf.worker.min.js')).then(()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=b+'pdf.worker.min.js';return window.pdfjsLib}).catch(e=>{pdfReady=null;throw e});return pdfReady}
@@ -1151,19 +1162,21 @@ async function genLesson(spec){const L=R.LS;if(L.busy==='gen')return toast('A le
  const who='The student is a practising construction project manager in Jamaica (government school repair projects) studying a master\'s programme on their own, so the material must fully replace a university lecture and seminar.';
  const style='Write in clear, rigorous academic English at master\'s level. Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
  try{
-  lsProg('Researching the published literature…');const lit=await topWorks(topic,c?c.name:'');
+  const dk=m?m.id:'any:'+topic.toLowerCase();let dr=lsDrafts()[dk];Platform.onWait=w=>lsProg(w==='switch'?'Today\'s allowance for the main model is used up. Switching to Gemini Flash-Lite and carrying on…':`Pausing ${w}s for Gemini's free per-minute limit, then carrying on…`);
+  if(dr)lsProg('Picking up where it stopped…');else lsProg('Researching the published literature…');const lit=dr?dr.lit:await topWorks(topic,c?c.name:'');
   const litTxt=lit.length?'KEY LITERATURE (real, highly cited works; cite these as (Author, Year) where relevant):\n'+lit.map((w,i)=>`[${i+1}] ${w.authors} (${w.year}) ${w.title}. ${w.venue}. Abstract: ${w.abstract}`).join('\n'):'';
   const cite='Cite authors as (Surname, Year) only for works in the KEY LITERATURE list or foundational works you are certain exist (e.g. classic theories and their originators). Never invent studies, statistics, quotations or cases.';
-  lsProg('Planning the lesson…');
-  const plan=await aiJSON(`You are a senior university lecturer designing one week of a master's module. ${who}
+  if(!dr)lsProg('Planning the lesson…');
+  const plan=dr?dr.plan:await aiJSON(`You are a senior university lecturer designing one week of a master's module. ${who}
 ${ctx}
 ${litTxt}
 Plan an in-depth lesson that covers the topic comprehensively: foundations and definitions, the main theories and models and who developed them, how they are applied, what the research evidence shows, critical debates and limitations, standards and practice, and the Jamaican/Caribbean public-sector construction context. Do not repeat other weeks' topics in depth.
 Reply with only JSON: {"time":"estimated study time, e.g. About 4 hours","objectives":["5-6 learning objectives using verbs like evaluate, analyse, apply"],"overview":"introduction of 150-250 words explaining why this topic matters and how the lesson is structured","sections":[{"heading":"","focus":"2-3 sentences on exactly what this section must cover"}]}
 Use 6-8 sections.`,'complex');
   if(!plan||!plan.sections||!plan.sections.length)throw{};
-  const secs=[];
-  for(let i=0;i<plan.sections.length;i++){const s=plan.sections[i];lsProg(`Writing section ${i+1} of ${plan.sections.length}: ${s.heading}`);
+  if(!dr){dr={lit,plan,secs:[]};lsDraftSave(dk,dr)}
+  const secs=dr.secs;
+  for(let i=secs.length;i<plan.sections.length;i++){const s=plan.sections[i];lsProg(`Writing section ${i+1} of ${plan.sections.length}: ${s.heading}`);
    const prompt=`You are a senior university lecturer writing one section of an in-depth master's lesson. ${who}
 ${ctx}
 LESSON SECTIONS: ${plan.sections.map((x,k)=>(k+1)+'. '+x.heading).join('; ')}
@@ -1172,7 +1185,7 @@ MUST COVER: ${s.focus}
 ${litTxt}
 Write 700-1,000 words for this section only. Explain concepts fully as a lecturer would, define terms when first used, present the relevant theories or models and who developed them, summarise what research has found, give the main criticisms or competing views, and show how it applies in practice, including on public construction projects in Jamaica where it genuinely helps. Use a short illustrative example where useful. ${cite} ${style} Do not repeat the heading or write an introduction to the whole lesson.`;
    let r=null;for(let a=0;a<2&&!r;a++){try{r=await Platform.aiText(prompt,{tier:'complex',search:true})}catch(e){if(a)throw e;await new Promise(o=>setTimeout(o,4000))}}
-   secs.push({heading:String(s.heading),body:String(r.text||'').trim(),sources:r.sources||[]})}
+   secs.push({heading:String(s.heading),body:String(r.text||'').trim(),sources:r.sources||[]});lsDraftSave(dk,dr)}
   lsProg('Adding a worked case, key terms, questions and books…');
   const extra=await aiJSON(`You are a senior university lecturer finishing an in-depth master's lesson. ${who}
 ${ctx}
@@ -1184,9 +1197,11 @@ Give 10-14 terms and 7 questions: 5 short-answer and 2 essay-style exam question
   const data={depth:'deep',time:plan.time,objectives:plan.objectives,overview:plan.overview,sections:secs,example:extra&&extra.example,terms:(extra&&extra.terms)||[],mistakes:(extra&&extra.mistakes)||[],debates:(extra&&extra.debates)||[],questions:(extra&&extra.questions)||[],apply:extra&&extra.apply,books:(extra&&extra.books)||[],research:lit.slice(0,8)};
   if(m)S.lessons.forEach(x=>{if(x.mid===m.id)x.old=true});
   const ls={id:uid(),mid:m?m.id:'',cid:c?c.id:'',ccode:c?c.code:'',cname:c?c.name:'',title:m?topic:String(spec.topic),date:today(),data,hl:[]};S.lessons.push(ls);save('lessons');
-  if(!m){L.lid=ls.id;L.cid=ls.cid;L.mid=''}
- }catch(e){toast(aiErr(e))}
- L.busy='';L.prog='';render();window.scrollTo(0,0)}
+  lsDraftSave(dk,null);if(!m){L.lid=ls.id;L.cid=ls.cid;L.mid=''}
+ }catch(e){const d2=lsDrafts()[m?m.id:'any:'+String(topic).toLowerCase()];toast(aiErr(e)+(d2&&d2.secs.length?` ${d2.secs.length} of ${d2.plan.sections.length} sections are saved; tap Write again later to continue from there.`:''))}
+ Platform.onWait=null;L.busy='';L.prog='';render();window.scrollTo(0,0)}
+function lsDrafts(){try{return JSON.parse(localStorage.getItem('sh_lsdrafts')||'{}')}catch(e){return{}}}
+function lsDraftSave(k,v){try{const d=lsDrafts();if(v)d[k]=v;else delete d[k];localStorage.setItem('sh_lsdrafts',JSON.stringify(d))}catch(e){}}
 async function suggestBooks(){const ls=curLesson();if(!ls||!Platform.hasAI())return toast(AIOFF());R.LS.busy='books';render();const c=C(ls.cid);
  try{const v=await aiJSON(`A master's student is studying "${ls.title}" in the module ${c.code} ${c.name}. ${BOOKS_RULE}
 Reply with only JSON: {"books":[{"title":"","authors":"","year":"","chapters":"which chapters or topics to read","why":"one line"}]}`,'default');if(!v||!v.books||!v.books.length)throw{};ls.data.books=v.books.map(b=>({title:String(b.title||''),authors:String(b.authors||''),year:String(b.year||''),chapters:String(b.chapters||''),why:String(b.why||'')}));save('lessons')}catch(e){toast(aiErr(e))}
@@ -1246,7 +1261,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.21-1322';
+const APP_BUILD=/*BUILD*/'2026.12.21-2251';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
