@@ -1062,6 +1062,7 @@ const _more=R.more;R.more=function(){if(HOST!=='self')return _more();const P=Pla
  ${[['quick','Quick tasks'],['default','Everyday tasks'],['complex','Big tasks (plans, synthesis, feedback)']].map(([t,l])=>`<label for="stm_${t}">${l}</label><input id="stm_${t}" data-model="${t}" list="stml" value="${esc(P.model(t))}">`).join('')}
  <datalist id="stml">${T.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><button class="b" data-act="stmodels" style="margin-top:10px">${T.models.length?T.models.length+' models found':'Load the models my key can use'}</button></details>
  <label for="st_y" style="margin-top:14px">YouTube key (optional, shows real videos in Media)</label><input id="st_y" data-yt="1" type="password" autocomplete="off" value="${esc(lsGet('sh_yt'))}" placeholder="YouTube Data API key"></div>
+ <div class="card"><h2>App version</h2><p class="mut sm">Version ${esc(APP_BUILD)}. Study Hub checks for updates when you open it and shows an Update now button when there's a new version.</p><button class="b" data-act="updcheck">Check for updates</button></div>
  </div>`+_more().replace(/^<h1>[^<]*<\/h1>/,'')};
 document.addEventListener('submit',async e=>{const id=e.target.id;if(id!=='stauth'&&id!=='stkey')return;e.preventDefault();const f=new FormData(e.target),T=R.ST;
  if(id==='stkey'){lsSet('sh_gemini',String(f.get('k')||'').trim());Platform._vo=null;render();return toast('Key saved on this device')}
@@ -1198,6 +1199,21 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data
  }});
 document.addEventListener('input',e=>{if(e.target.id==='lssearch'){R.LS.q=e.target.value;const p=e.target.selectionStart;render();const s=$('#lssearch');s.focus();s.setSelectionRange(p,p)}});
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
+
+/* ---------- update check (self-hosted app) ---------- */
+const APP_BUILD=/*BUILD*/'2026.12.21-1319';
+let updState='';
+async function checkUpdate(manual){if(HOST!=='self')return;try{
+ const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
+ const t=await(await fetch(u,{cache:'no-store'})).text(),m=t.match(/\/\*BUILD\*\/'([^']+)'/);
+ if(m&&m[1]!==APP_BUILD&&m[1]!=='dev'){updState='ready';showUpd()}else if(manual)toast('You have the latest version')}catch(e){if(manual)toast('Could not check for updates. Check your connection.')}}
+function showUpd(){let b=$('#updbar');if(!b){b=document.createElement('div');b.id='updbar';b.style.cssText='position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:20;background:#ffd23f;color:#2a2200;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:560px;margin:0 auto';b.innerHTML='<b style="flex:1">A new version of Study Hub is ready.</b><button class="b pri" data-act="updnow">Update now</button>';document.body.appendChild(b)}}
+async function applyUpdate(){toast('Updating…');try{if(window.shDesktop&&window.shDesktop.updateNow){await window.shDesktop.updateNow();return}
+ if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})))}
+ if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(e){}
+ location.reload()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act="updnow"],[data-act="updcheck"]');if(!t)return;t.dataset.act==='updnow'?applyUpdate():checkUpdate(true)});
+if(HOST==='self'){setTimeout(()=>checkUpdate(false),3000);setInterval(()=>checkUpdate(false),30*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate(false)})}
 
 /* forms */
 const STAT=['Not started','Drafting','Submitted','Graded'];
