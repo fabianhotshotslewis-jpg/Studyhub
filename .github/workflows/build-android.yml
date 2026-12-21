@@ -23,7 +23,7 @@ jobs:
           <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#22307a;color:#fff;font-family:sans-serif;text-align:center;padding-top:30vh"><h2>Study Hub</h2><p>Opening… needs a signal the first time.</p></body></html>
           H
           npm init -y >/dev/null
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/text-to-speech@5.1.0
           cat > capacitor.config.json <<'J'
           {
             "appId": "com.studyhub.app",
