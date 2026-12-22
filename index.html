@@ -135,6 +135,7 @@ header.top .brand{min-height:44px}
 .gstep{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.gstep .gi{width:30px;height:30px;flex:none;border-radius:99px;display:grid;place-items:center;font-weight:700;background:var(--line)}.gstep.ok .gi{background:var(--ok);color:#fff}.gstep.ok b{color:var(--ok)}@media(max-width:560px){.gstep{flex-wrap:wrap}.gstep>.sp{flex:1 1 calc(100% - 42px)}.gstep>button{margin-left:42px}}
 .rub{width:100%;border-collapse:collapse;margin-top:8px;min-width:560px}.rub th,.rub td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line);font-size:14px}.rub th{font-size:13px;color:var(--mut)}
 .hbars{display:flex;gap:6px;height:160px;margin-top:12px}.hbars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}.hbars em{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}.hbars i{display:block;width:100%;max-width:34px;min-height:2px;background:var(--brand);border-radius:6px 6px 2px 2px}.hbars b{font-size:11px;margin-top:3px;min-height:14px}.hbars span{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;max-width:100%}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal>b{font-size:12px;color:var(--mut);text-align:center;font-weight:600}.cd{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-height:54px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font:inherit}.cd span{font-size:14px;font-weight:600}.cd i{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}.cd em,.lg{display:inline-block;width:7px;height:7px;border-radius:99px}.lg{margin:0 4px 0 10px}.cd.out{opacity:.4}.cd.now span{background:var(--hl);color:#2a2200;border-radius:99px;padding:0 6px}.cd.sel{outline:2px solid var(--brand)}
 </style>
 </head>
 <body>
@@ -373,10 +374,10 @@ const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);retu
 const diff=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
 const fmt=s=>s?new Date(s+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}):'';
 const COLORS=['#22307a','#c2410c','#0f766e','#9d174d','#4d7c0f','#6d28d9','#b45309','#0369a1'];
-const KEYS=['courses','tasks','notes','cards','sessions','readings','library','projects','papers','media','quizzes','maps','refs','briefs','feedback','plans','meetings','settings','lessons','subs','mastery','nbooks'];
+const KEYS=['courses','tasks','notes','cards','sessions','readings','library','projects','papers','media','quizzes','maps','refs','briefs','feedback','plans','meetings','settings','lessons','subs','mastery','nbooks','roleplays','glossary'];
 const BOX=[1,2,4,8,16,32];
-const VIEWS=[['home','Home'],['courses','Learn'],['course','Module'],['lesson','Lesson'],['lessons','Lessons'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['notes','Notes'],['map','Concept map'],['voice','Voice notes'],['tasks','Assignments'],['mark','Submit & mark'],['progress','Progress'],['notebook','Study notebook'],['brief','Assignment helper'],['feedback','Draft feedback'],['grades','Grades'],['refs','Citations'],['research','Research'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['reader','Reader'],['media','Media'],['meetings','Supervisor log'],['morehub','More'],['planner','Weekly plan'],['timer','Timer'],['share','Share'],['more','Settings & backup']];
-const GROUPS=[['Home','home',['home']],['Learn','courses',['courses','course','lesson','lessons','cards','quiz','tutor','notes','map','voice','progress','notebook']],['Assignments','tasks',['tasks','mark','brief','feedback','grades','refs']],['Research','research',['research','diss','readings','books','reader','media','meetings']],['More','morehub',['morehub','planner','timer','share','more']]];
+const VIEWS=[['home','Home'],['courses','Learn'],['course','Module'],['lesson','Lesson'],['lessons','Lessons'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['notes','Notes'],['map','Concept map'],['voice','Voice notes'],['tasks','Assignments'],['mark','Submit & mark'],['progress','Progress'],['notebook','Study notebook'],['roleplay','Role-play'],['glossary','Glossary'],['calendar','Calendar'],['transcript','Transcript'],['brief','Assignment helper'],['feedback','Draft feedback'],['grades','Grades'],['refs','Citations'],['research','Research'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['reader','Reader'],['media','Media'],['meetings','Supervisor log'],['morehub','More'],['planner','Weekly plan'],['timer','Timer'],['share','Share'],['more','Settings & backup']];
+const GROUPS=[['Home','home',['home']],['Learn','courses',['courses','course','lesson','lessons','cards','quiz','tutor','notes','map','voice','progress','notebook','roleplay','glossary']],['Assignments','tasks',['tasks','mark','brief','feedback','grades','refs']],['Research','research',['research','diss','readings','books','reader','media','meetings']],['More','morehub',['morehub','calendar','transcript','planner','timer','share','more']]];
 const lastIn={};
 
 function sample(){
@@ -814,12 +815,12 @@ R.quiz=function(){const Q=R.QZ;if(!Q.sc)Q.sc=(S.courses[0]||{}).id||'all';
  const weak=Object.entries(tp).map(([t,[g,o]])=>[t,Math.round(g/o*100)]).sort((a,b)=>a[1]-b[1]);
  return`<h1>Quizzes &amp; exam prep</h1>${aiOff()}<div class="grid" style="margin-top:14px"><div class="card"><h2>New quiz</h2><p class="sm mut">Questions are written from your notes, papers, flashcards and saved media for that course, so they test what you've actually covered.</p>
  <label for="qzsc">Course</label>${scopeSel('qzsc',Q.sc)}
- <div class="row"><div style="flex:1"><label for="qzst">Style</label><select id="qzst">${['Quick check','Exam style','Mixed'].map(x=>`<option ${x===Q.style?'selected':''}>${x}</option>`).join('')}</select></div><div style="flex:1"><label for="qzn">Questions</label><select id="qzn">${[5,8,12,15].map(x=>`<option ${x==Q.n?'selected':''}>${x}</option>`).join('')}</select></div></div>
+ <div class="row"><div style="flex:1"><label for="qzst">Style</label><select id="qzst">${['Quick check','Exam style','Mixed','Depth of knowledge'].map(x=>`<option ${x===Q.style?'selected':''}>${x}</option>`).join('')}</select></div><div style="flex:1"><label for="qzn">Questions</label><select id="qzn">${[5,8,12,15].map(x=>`<option ${x==Q.n?'selected':''}>${x}</option>`).join('')}</select></div></div>
  <div style="margin-top:14px">${B2('qzgo',Q.busy==='gen','Create quiz')}</div></div>
  <div class="card"><h2>Weak spots</h2>${weak.length?weak.slice(0,8).map(([t,p])=>`<div style="margin-top:10px"><div class="row sm"><span>${esc(t)}</span><span class="sp"></span><span>${p}%</span></div><div class="bar"><i style="width:${p}%;background:${p<60?'var(--red)':p<75?'var(--hl)':'var(--ok)'}"></i></div></div>`).join(''):'<p class="empty">Take a quiz to see which topics need work.</p>'}</div>
  <div class="card"><h2>History</h2><ul class="list">${hist.slice(0,10).map(z=>`<li><span class="sp"><b>${esc(z.title)}</b><br><span class="sm mut">${fmt(z.date)}</span></span><span class="tag ${z.score>=70?'ok':z.score>=50?'due':'late'}">${z.score}%</span></li>`).join('')||'<li class="mut">No quizzes yet.</li>'}</ul></div></div>`};
 async function quizGen(){const Q=R.QZ;if(!Platform.hasAI())return toast(AIOFF());Q.busy='gen';render();
- const mat=material(Q.sc,22000);const mix=Q.style==='Exam style'?'about 60% written-answer exam questions that require explanation, application or evaluation, the rest multiple choice':Q.style==='Mixed'?'half multiple choice, half short written answers':'mostly multiple choice with 1-2 short written answers';
+ const mat=material(Q.sc,22000);const mix=Q.style==='Depth of knowledge'?'questions spread across Webb\'s Depth of Knowledge levels: about 25% level 1 (recall, multiple choice), 25% level 2 (skills and concepts, multiple choice), 30% level 3 (strategic thinking: short written answers that analyse or apply) and 20% level 4 (extended thinking: short written answers that evaluate or connect ideas across topics). Add "dok": 1-4 to every question':Q.style==='Exam style'?'about 60% written-answer exam questions that require explanation, application or evaluation, the rest multiple choice':Q.style==='Mixed'?'half multiple choice, half short written answers':'mostly multiple choice with 1-2 short written answers';
  try{const v=await aiJSON(`Write a ${Q.n}-question ${Q.style.toLowerCase()} quiz for a postgraduate student on ${scopeName(Q.sc)}. Use ${mix}. Base questions on the MATERIAL; if it is thin, use core postgraduate concepts for the listed topics. Multiple-choice options must be plausible; exactly one correct. Reply with only JSON:
 {"title":"short quiz title","questions":[{"type":"mcq","topic":"2-4 word topic","q":"","options":["","","",""],"answer":0,"explain":"why, max 30 words"},{"type":"short","topic":"","q":"","answer":"model answer, 40-90 words"}]}
 MATERIAL:
@@ -1441,7 +1442,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-1351';
+const APP_BUILD=/*BUILD*/'2026.12.22-1400';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1511,7 +1512,7 @@ function progBanner(){if(S.courses.some(c=>/^CPM7\d\d$/.test(c.code)))return'';c
  <form id="progform" class="row" style="margin-top:12px;align-items:flex-end"><div style="flex:1 1 170px"><label for="pg_d" style="color:#fff">Start date</label><input id="pg_d" name="d" type="date" value="${nx}"></div>${isSample?'<label class="chk" style="color:#fff;margin:0"><input type="checkbox" name="clr" checked><span>Remove the sample content</span></label>':''}<button class="b hl">Load the programme</button></form></div>`}
 R.courses=function(){const nt=nextTopic();
  return`<h1>Learn</h1>${progBanner()}
- ${tiles([['lessons','lessons','Lessons',`${S.lessons.filter(l=>!l.old).length} written`],['cards','cards','Flashcards',`${S.cards.length} cards`,dueCards().length?dueCards().length+' due':''],['quiz','quiz','Quizzes','Exam practice'],['tutor','tutor','AI tutor','Ask anything'],['notes','notes','Notes',`${S.notes.length} notes`],['map','map','Concept map','See the big picture'],['voice','voice','Voice notes','Talk it through'],['progress','grades','Progress','Pace, mastery, trends',nudges().length?nudges().length+' alert'+(nudges().length>1?'s':''):''],['notebook','books','Study notebook','Learn from your own PDFs']])}
+ ${tiles([['lessons','lessons','Lessons',`${S.lessons.filter(l=>!l.old).length} written`],['cards','cards','Flashcards',`${S.cards.length} cards`,dueCards().length?dueCards().length+' due':''],['quiz','quiz','Quizzes','Exam practice'],['tutor','tutor','AI tutor','Ask anything'],['notes','notes','Notes',`${S.notes.length} notes`],['map','map','Concept map','See the big picture'],['voice','voice','Voice notes','Talk it through'],['progress','grades','Progress','Pace, mastery, trends',nudges().length?nudges().length+' alert'+(nudges().length>1?'s':''):''],['notebook','books','Study notebook','Learn from your own PDFs'],['roleplay','talk','Role-play','Practise real conversations'],['glossary','gloss','Glossary',`${glossary('all').length} terms`]])}
  <div class="row" style="margin-top:22px"><h2 class="sp">My courses</h2><button class="b" data-add="course">Add course</button></div>
  <div class="mods">${S.courses.map(c=>{const n=c.modules.length,d=c.modules.filter(m=>m.done).length,p=pct(d,n),cur=nt&&nt.c.id===c.id,st=p===100?'Complete':d||S.lessons.some(l=>l.cid===c.id)?'In progress':'Not started';
   return`<button class="mod${cur?' cur':''}" data-co="${c.id}" style="--c:${esc(c.color)}"><span class="mc">${esc(c.code)}</span><b>${esc(c.name)}</b><span class="bar"><i style="width:${p}%;background:${esc(c.color)}"></i></span><span class="row sm mut" style="gap:8px"><span>${d}/${n} topics</span><span class="sp"></span><span class="tag${p===100?' ok':cur?' due':''}">${cur?'Current':st}</span></span></button>`}).join('')||'<div class="card empty">No courses yet. Load the programme above or add a course.</div>'}</div>`};
@@ -1528,7 +1529,7 @@ R.course=function(){const c=S.courses.find(x=>x.id===R.CO.id);if(!c)return R.cou
 /* ----- Assignments, Research, More hubs ----- */
 const _tasks=R.tasks;R.tasks=function(){return'<h1>Assignments</h1>'+tiles([['mark','feedback','Submit & mark','AI marking with a rubric'],['brief','brief','Assignment helper','Break down a brief'],['feedback','feedback','Draft feedback','Check your draft'],['grades','grades','Grades','What you need'],['refs','refs','Citations',`${S.refs.length} references`]])+`<div style="height:18px"></div>`+_tasks().replace(/<h1>Assignments<\/h1>/,'<h1 style="font-size:26px">All assignments</h1>')+(Platform.canDownload()&&openTasks().some(t=>t.due)?`<div class="row" style="margin-top:12px"><button class="b" data-act="icsdl">${ico('plan',18)} Add deadlines to my phone calendar</button></div>`:'')};
 R.research=function(){return`<h1>Research</h1>${tiles([['diss','diss','Dissertation',S.projects.length?`${S.papers.length} papers`:'Plan and research'],['readings','readings','Readings',`${S.readings.filter(r=>r.status!=='Done').length} to read`],['books','books','Books & reader',`${S.library.length} in library`],['media','media','Videos & podcasts',`${S.media.length} saved`],['meetings','meet','Supervisor log',`${S.meetings.length} meetings`]])}`};
-R.morehub=function(){return`<h1>More</h1>${tiles([['planner','plan','Weekly plan','AI study schedule'],['timer','timer','Study timer','Focus sessions'],['share','share','Share','With classmates'],['more','settings','Settings & backup',HOST==='self'?(Platform.ready?'Signed in':'Account, AI key'):'Backup']])}`};
+R.morehub=function(){return`<h1>More</h1>${tiles([['calendar','cal','Calendar','Everything in one view'],['transcript','award','Transcript','Certificates and record'],['planner','plan','Weekly plan','AI study schedule'],['timer','timer','Study timer','Focus sessions'],['share','share','Share','With classmates'],['more','settings','Settings & backup',HOST==='self'?(Platform.ready?'Signed in':'Account, AI key'):'Backup']])}`};
 /* ----- navigation ----- */
 function renderTabs(){const g=grp(view);lastIn[g[0]]=view;$('#tabs').innerHTML=GROUPS.map(([n,hub])=>`<button data-v="${hub}" aria-current="${n===g[0]}">${ico(TAB_ICON[n],22)}<span>${n}</span></button>`).join('')}
 function subnav(){const g=grp(view);if(view===g[1]||OWN_BACK.has(view))return'';return`<button class="b back" data-v="${g[1]}" style="margin-bottom:12px">${ico('back',18)} ${g[0]}</button>`}
@@ -1775,7 +1776,7 @@ function lessonGate(ls,m){const g=gate(m),d=ls.data||{},nq=(d.questions||[]).len
  const step=(ok,n,label,sub,btn)=>`<div class="gstep${ok?' ok':''}"><span class="gi">${ok?ico('check',16):n}</span><div class="sp"><b>${label}</b><br><span class="sm mut">${sub}</span></div>${ok?'':btn||''}</div>`;
  const low=m.tq!=null&&+m.tq<PASS,high=+m.tq>=DEEP,hasC=kids.some(k=>k.kind==='catchup'),hasD=kids.some(k=>k.kind==='deeper');
  return`<div class="card" style="margin-top:16px" id="gate"><div class="row"><h2 class="sp">Finish this week</h2>${m.done?`<span class="tag ok">${m.ft&&!g.quiz?'Fast-tracked':'Complete'}</span>`:''}</div>
- <p class="sm mut" style="margin:4px 0 6px">A week is done when you have read the lesson, answered the check questions and scored ${PASS}% or more on the topic quiz.</p>
+ ${m.fast?`<p class="sm" style="margin:4px 0 0"><span class="tag ok">Fast track</span> Your pre-test showed you know this week, so reading and check questions are optional.</p>`:''}<p class="sm mut" style="margin:4px 0 6px">A week is done when you have read the lesson, answered the check questions and scored ${PASS}% or more on the topic quiz.</p>
  ${step(g.read,1,'Read the lesson','Read or listen all the way through',`<button class="b" data-act="gread">I've read it</button>`)}
  ${step(g.qa,2,'Answer the check questions',nq?`Answer each one yourself, then tap Show answer · ${Math.min(seen,nq)} of ${nq} done`:'This lesson has no check questions',nq?`<button class="b" data-act="gqjump">Go to questions</button>`:`<button class="b" data-act="gqa">Mark done</button>`)}
  ${step(g.quiz,3,'Pass the topic quiz',m.tq!=null?`Best score ${m.tq}% · pass mark ${PASS}%`:`8 questions on this lesson · pass mark ${PASS}%`,`<button class="b pri" data-act="tqgo" ${L.busy==='tq'?'disabled':''}>${L.busy==='tq'?'<span class="spin"></span> Writing quiz…':m.tq!=null?'Try again':'Take the quiz'}</button>`)}
@@ -2101,6 +2102,226 @@ document.addEventListener('input',e=>{if(e.target.id==='mk_x'){R.MK.text=e.targe
 document.addEventListener('submit',e=>{const f=e.target;
  if(f.id==='nbask'){e.preventDefault();const v=String(new FormData(f).get('q')||'').trim();return nbAsk(v)}
  if(f.id==='outform'){e.preventDefault();const c=S.courses.find(x=>x.id===f.dataset.c),o=String(new FormData(f).get('o')||'').split('\n').map(x=>x.replace(/^[-•\d.\s]+/,'').trim()).filter(x=>x.length>3);if(!c||!o.length)return toast('Add at least one outcome');c.outcomes=o;save('courses');render();return toast('Outcomes saved')}});
+
+/* ================= LMS batch 2: pre-tests, role-play, glossary, calendar, podcast, exemplars, DOK, certificates ================= */
+Object.assign(ICONS,{cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="15" r="1.2"/><circle cx="12" cy="15" r="1.2"/><circle cx="16" cy="15" r="1.2"/>',
+ award:'<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7"/>',talk:'<path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/>',gloss:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',pod:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'});
+
+/* ---------- 1. diagnostic pre-test per module ---------- */
+async function preGen(cid){const c=S.courses.find(x=>x.id===cid);if(!c)return;if(!Platform.hasAI())return toast(AIOFF());if(c.modules.length>12)return toast('Pre-tests are for taught modules of up to 12 weeks');
+ R.CO.busy='pre';render();
+ try{const v=await aiJSON(`Write a diagnostic pre-test for the master's module ${c.code} ${c.name}, taken BEFORE studying it by an experienced construction project manager in Jamaica. Write exactly 2 multiple-choice questions for each WEEK below, testing master's-level understanding and application of that week's topic (not trivia or definitions alone). Plausible options, exactly one correct. Give "wk": the week number (0-based) each question tests.
+WEEKS: ${c.modules.map((m,i)=>i+'. '+topicName(m.title)).join(' | ')}
+Reply with only JSON: {"questions":[{"type":"mcq","topic":"2-4 word topic","q":"","options":["","","",""],"answer":0,"explain":"why, max 30 words","wk":0}]}`,'default');
+  if(!v||!Array.isArray(v.questions)||v.questions.length<c.modules.length)throw{};v.questions=v.questions.filter(x=>x.type==='mcq'&&+x.wk>=0&&+x.wk<c.modules.length);
+  Object.assign(R.QZ,{quiz:{title:'Diagnostic pre-test: '+c.code+' '+c.name,questions:v.questions,meta:{kind:'pre',cid}},ans:{},res:null,exp:{},sc:cid});R.CO.busy='';go('quiz')}catch(e){R.CO.busy='';render();toast(aiErr(e))}}
+const _qMark2=quizMark;quizMark=async function(form){const z=R.QZ.quiz;await _qMark2(form);const rs=R.QZ.res;if(!rs||!z||!z.meta||z.meta.kind!=='pre')return;const c=S.courses.find(x=>x.id===z.meta.cid);if(!c)return;
+ const per={};z.questions.forEach((x,i)=>{const k=+x.wk;per[k]=per[k]||[0,0];per[k][0]+=rs.items[i].score;per[k][1]++});const fast=[];
+ c.modules.forEach((m,i)=>{const p=per[i];if(!p)return;m.pre=Math.round(p[0]/p[1]*100);if(p[0]===p[1]&&p[1]>=2&&!m.done){m.fast=true;m.read=true;m.qa=true;fast.push(m.id)}});
+ c.pre={date:today(),pct:rs.pct,fast:fast.length};const last=S.quizzes[S.quizzes.length-1];if(last)last.kind='pre';save('courses','quizzes');render()};
+function preCard(c){if(c.modules.length>12)return'';const p=c.pre,fw=c.modules.filter(m=>m.fast&&!m.done);
+ return`<div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">Diagnostic pre-test</h2>${p?`<span class="tag">${p.pct}%</span>`:''}</div>${p?`<p class="sm" style="margin:6px 0">Taken ${fmt(p.date)}. ${p.fast?`<b>${p.fast} week${p.fast>1?'s':''} fast-tracked</b>: you showed you already know ${p.fast>1?'them':'it'}, so you can go straight to the topic quiz there.`:'No weeks fast-tracked; study each week in full.'}</p>${fw.length?`<p class="sm mut" style="margin:0">Fast track: ${fw.map(m=>esc(topicName(m.title))).join(' · ')}</p>`:''}`:`<p class="sm mut" style="margin:6px 0 8px">${c.modules.length*2} questions, 2 per week. Weeks you get fully right are fast-tracked, so your time goes where it's needed.</p>`}
+ <div class="row" style="margin-top:8px">${B2('pregen',R.CO.busy==='pre',p?'Retake the pre-test':'Take the pre-test',p?'':'pri',!Platform.hasAI())}</div></div>`}
+R.course=(orig=>function(){const h=orig(),c=S.courses.find(x=>x.id===R.CO.id);if(!c)return h;return h.replace('<div class="card" style="margin-top:12px"><h2>Topics</h2>',preCard(c)+'<div class="card" style="margin-top:12px"><h2>Topics</h2>')})(R.course);
+/* quiz runner extras: pre-test result and depth-of-knowledge levels */
+const _quizRun=quizRun;quizRun=function(){let h=_quizRun();const Q=R.QZ,z=Q.quiz,rs=Q.res,mt=z.meta||{};
+ z.questions.forEach((x,i)=>{if(x.dok)h=h.replace(`Question ${i+1} · `,`Question ${i+1} · <span class="tag">DOK ${esc(x.dok)}</span> `)});
+ if(rs&&z.questions.some(x=>x.dok)){const lv={};z.questions.forEach((x,i)=>{const k=+x.dok||0;if(!k)return;lv[k]=lv[k]||[0,0];lv[k][0]+=rs.items[i].score;lv[k][1]++});const nm={1:'Recall',2:'Skills and concepts',3:'Strategic thinking',4:'Extended thinking'};
+  h=h.replace('<form id="qzform">',`<div class="card" style="margin-top:12px"><h2>By depth of knowledge</h2>${Object.keys(lv).sort().map(k=>{const p=Math.round(lv[k][0]/lv[k][1]*100);return`<div style="margin-top:10px"><div class="row sm"><span>Level ${k} · ${nm[k]||''}</span><span class="sp"></span><span>${p}%</span></div><div class="bar"><i style="width:${p}%;background:${p>=70?'var(--ok)':p>=50?'var(--hl)':'var(--red)'}"></i></div></div>`}).join('')}<p class="sm mut" style="margin:8px 0 0">Master's assessment is mostly levels 3 and 4: analysing, evaluating and connecting ideas.</p></div><form id="qzform">`)}
+ if(rs&&mt.kind==='pre'){const c=S.courses.find(x=>x.id===mt.cid),fw=c?c.modules.filter(m=>m.fast&&!m.done):[];
+  h=h.replace('<form id="qzform">',`<div class="card" style="margin-top:12px;border-left:6px solid var(--ok)"><h2>What this means</h2><p class="sm">${fw.length?`Fast-tracked (both questions right): ${fw.map(m=>'<b>'+esc(topicName(m.title))+'</b>').join(', ')}. For those weeks, reading and check questions are optional; pass the topic quiz to complete them.`:'No weeks fast-tracked. Work through each week in full; the explanations below show where to focus.'}</p>${c?`<button class="b" data-co="${c.id}">Back to ${esc(c.code)}</button>`:''}</div><form id="qzform">`)}
+ return h};
+
+/* ---------- 2. role-play seminars ---------- */
+const RP_SCEN=[
+ {k:'contractor',t:'Contractor pushing a variation and extension of time',who:'the commercial manager of the contractor on a government school repair contract after Hurricane Melissa. You want a variation for extra roof works and a 6-week extension of time. You are persuasive and a bit pushy, and you lean on site instructions that were given verbally',goal:'Protect the employer: test entitlement, notices, evidence and valuation, without wrecking the relationship'},
+ {k:'auditor',t:'Auditor questioning a payment',who:'an auditor from the Auditor General\'s Department reviewing an interim payment on a school repair contract. You are sceptical and precise, and ask for evidence: measurements, approvals, who signed off, and value for money',goal:'Justify the payment with evidence and a clear audit trail'},
+ {k:'principal',t:'Principal upset about delays',who:'the principal of a school whose students are being taught in tents because repairs are late. You are upset and under pressure from parents and the school board',goal:'Listen, explain honestly and agree realistic next steps'},
+ {k:'director',t:'Director wants a recovery plan',who:'the student\'s director at the ministry, who needs a recovery plan for five delayed school projects before a press briefing tomorrow. You are direct and short on time',goal:'Present a credible, prioritised recovery plan with risks and resources'},
+ {k:'viva',t:'Viva examiner',who:'an external examiner at a master\'s viva on the selected module. You probe understanding: ask why, how they know, what the critics say, and how it applies in practice',goal:'Defend your understanding with theory, evidence and examples'},
+ {k:'custom',t:'My own scenario'}];
+R.RP={k:'contractor',cid:'',custom:'',on:'',busy:''};
+const rpCur=()=>S.roleplays.find(x=>x.id===R.RP.on);
+async function rpTurn(text){const P=rpCur();if(!P)return;if(!Platform.hasAI())return toast(AIOFF());if(text)P.msgs.push({r:'me',t:text});const am={r:'ai',t:''};P.msgs.push(am);R.RP.busy='talk';render();window.scrollTo(0,document.body.scrollHeight);
+ const c=P.cid&&S.courses.find(x=>x.id===P.cid);
+ const p=`You are role-playing for a master's student's practice seminar. Stay fully in character as ${P.who}. ${c?'Module context: '+c.code+' '+c.name+'.':''}
+The student plays the employer's project manager (or, in a viva, the candidate). Their goal: ${P.goal}.
+Rules: speak only as your character, in natural spoken English (a light Jamaican flavour is fine), at most 110 words a turn. Push back realistically: raise objections, ask for evidence, use the tactics a real person in this role would use, and concede only when the student gives a genuinely good reason or evidence. Never coach the student or step out of character. If the student is rude or gives up, react as the character would. ${P.msgs.length<=1?'Open the conversation now, setting the scene in one or two sentences, then make your first demand or question.':''}
+CONVERSATION:
+${P.msgs.slice(0,-1).map(m=>(m.r==='me'?'STUDENT: ':'YOU: ')+m.t).join('\n')}
+YOU:`;
+ try{am.t=await Platform.ai(p,{tier:'default',onText:t=>{am.t=t;const el=$('#rp'+(P.msgs.length-1));if(el)el.textContent=t}});am.t=String(am.t).trim()}catch(e){P.msgs.pop();toast(aiErr(e))}save('roleplays');R.RP.busy='';render()}
+async function rpScore(){const P=rpCur();if(!P)return;if(P.msgs.filter(m=>m.r==='me').length<2)return toast('Have a few exchanges first');R.RP.busy='score';render();
+ try{const v=await aiJSON(`You are a master's tutor assessing a student's performance in a role-play. Scenario: the student faced ${P.who}. Their goal: ${P.goal}. Assess fairly and specifically, quoting their words where useful.
+Reply with only JSON: {"overall":0,"criteria":[{"name":"Grasp of the issues (contract, standards or theory)","score":0,"comment":""},{"name":"Use of evidence and reasoning","score":0,"comment":""},{"name":"Communication and handling the person","score":0,"comment":""},{"name":"Outcome achieved","score":0,"comment":""}],"well":["2-3"],"improve":["3-4 specific"],"better":[{"moment":"what the other side said","instead":"a stronger reply the student could have given, 2-4 sentences"}]}
+Scores are 0-100. Give 2 entries in "better".
+TRANSCRIPT:
+${P.msgs.map(m=>(m.r==='me'?'STUDENT: ':'OTHER SIDE: ')+m.t).join('\n')}`,'default');if(!v||!v.criteria)throw{};
+  P.score={overall:Math.max(0,Math.min(100,Math.round(+v.overall||0))),criteria:(v.criteria||[]).map(c=>({name:String(c.name),score:Math.round(+c.score||0),comment:String(c.comment||'')})),well:(v.well||[]).map(String),improve:(v.improve||[]).map(String),better:(v.better||[]).map(b=>({moment:String(b.moment||''),instead:String(b.instead||'')}))};save('roleplays')}catch(e){toast(aiErr(e))}R.RP.busy='';render();window.scrollTo(0,0)}
+R.roleplay=function(){const P=rpCur(),G=R.RP;
+ if(P)return`<div class="row"><button class="b back" data-act="rpexit">${ico('back',18)} Role-play</button><span class="sp"></span>${P.score?'':B2('rpscore',G.busy==='score','End and score me','hl',!Platform.hasAI())}</div>
+ <div class="card next" style="margin-top:12px"><span class="sm" style="opacity:.85">Role-play${P.cid?' · '+esc(C(P.cid).code):''}</span><h2 style="color:#fff;margin-top:2px">${esc(P.title)}</h2><p class="sm" style="margin:6px 0 0"><b>Your goal:</b> ${esc(P.goal)}</p></div>
+ ${P.score?rpScoreCard(P):''}
+ <div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:12px">${P.msgs.map((m,i)=>m.r==='me'?`<div style="align-self:flex-end;background:var(--brand);color:light-dark(#fff,#11142a);padding:10px 14px;border-radius:16px 16px 4px 16px;max-width:85%">${esc(m.t)}</div>`:`<div style="max-width:92%;background:light-dark(#f2f3f8,#1d2140);padding:10px 14px;border-radius:16px 16px 16px 4px"><span class="sm mut">${esc(P.role||'Them')}</span><div class="note-body" id="rp${i}">${esc(m.t)||'<span class="spin"></span>'}</div></div>`).join('')}</div>
+ ${P.score?'':`<form id="rpform" class="row" style="margin-top:12px;position:sticky;bottom:76px"><textarea name="t" placeholder="Your reply…" style="flex:1;min-height:52px" aria-label="Your reply"></textarea><button class="b pri" ${G.busy?'disabled':''}>${G.busy==='talk'?'<span class="spin"></span>':'Reply'}</button></form>`}`;
+ const sc=RP_SCEN.find(x=>x.k===G.k)||RP_SCEN[0];
+ return`<h1>Role-play seminars</h1><p class="sm mut">Practise the conversations your work and your viva will throw at you. The AI plays the other side and pushes back like a real person; when you end it, you get scored with stronger replies you could have used.</p>${aiOff()}
+ <div class="card" style="margin-top:12px"><h2>New role-play</h2><label for="rp_k">Scenario</label><select id="rp_k">${RP_SCEN.map(s=>`<option value="${s.k}" ${s.k===G.k?'selected':''}>${esc(s.t)}</option>`).join('')}</select>
+ ${G.k==='custom'?`<label for="rp_c">Who should the AI play, and what do you need to achieve?</label><textarea id="rp_c" placeholder="e.g. A quantity surveyor who disagrees with my valuation of a provisional sum; I need to agree the figure">${esc(G.custom)}</textarea>`:`<p class="sm mut" style="margin:8px 0 0"><b>Your goal:</b> ${esc(sc.goal)}</p>`}
+ <label for="rp_m">Module (optional)</label><select id="rp_m">${courseOpts().map(([v,l])=>`<option value="${esc(v)}" ${v===G.cid?'selected':''}>${esc(l)}</option>`).join('')}</select>
+ <div class="row" style="margin-top:12px">${B2('rpgo',G.busy==='start','Start','pri',!Platform.hasAI())}</div></div>
+ ${S.roleplays.length?`<div class="card" style="margin-top:12px"><h2>Past role-plays</h2><ul class="list">${S.roleplays.slice().reverse().map(p=>`<li class="clk" data-act="rpopen" data-id="${p.id}"><span class="sp"><b>${esc(p.title)}</b><br><span class="sm mut">${fmt(p.date)} · ${p.msgs.filter(m=>m.r==='me').length} replies</span></span>${p.score?`<span class="tag ${p.score.overall>=70?'ok':p.score.overall>=50?'due':'late'}">${p.score.overall}%</span>`:'<span class="tag">Not scored</span>'}</li>`).join('')}</ul></div>`:''}`};
+function rpScoreCard(P){const s=P.score;return`<div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">How you did</h2><b style="font-family:Fraunces,serif;font-size:34px">${s.overall}%</b></div>
+ ${s.criteria.map(c=>`<div style="margin-top:10px"><div class="row sm"><b class="sp">${esc(c.name)}</b><span>${c.score}%</span></div><div class="bar"><i style="width:${c.score}%;background:${c.score>=70?'var(--ok)':c.score>=50?'var(--hl)':'var(--red)'}"></i></div><p class="sm mut" style="margin:4px 0 0">${esc(c.comment)}</p></div>`).join('')}
+ ${s.well.length?`<h3>Went well</h3>${list(s.well)}`:''}${s.improve.length?`<h3>To improve</h3>${list(s.improve)}`:''}
+ ${s.better.length?`<h3>Stronger replies</h3>${s.better.map(b=>`<div class="res"><p class="sm mut" style="margin:0">When they said: “${esc(b.moment)}”</p><p class="sm" style="margin:6px 0 0"><b>You could say:</b> ${esc(b.instead)}</p></div>`).join('')}`:''}
+ <div class="row" style="margin-top:10px"><button class="b" data-act="rpagain">Try this scenario again</button></div></div>`}
+
+/* ---------- 3. glossary ---------- */
+R.GL={q:''};
+function glossary(cid){const m=new Map(),add=(term,meaning,src,c)=>{term=String(term||'').trim();meaning=String(meaning||'').trim();if(!term||!meaning)return;const k=term.toLowerCase().replace(/\s+/g,' ');const e=m.get(k);if(e){if(src&&!e.src.some(s=>s.label===src.label))e.src.push(src);return}m.set(k,{term,meaning,src:src?[src]:[],cid:c||''})};
+ S.glossary.filter(g=>cid==='all'||g.cid===cid).forEach(g=>add(g.term,g.meaning,{label:'Added by you',gid:g.id},g.cid));
+ S.lessons.filter(l=>!l.old&&(cid==='all'||l.cid===cid)).forEach(l=>((l.data&&l.data.terms)||[]).forEach(t=>add(t.term,t.meaning,{label:l.title,lid:l.id},l.cid)));
+ S.nbooks.filter(g=>cid==='all'||g.cid===cid).forEach(g=>(g.terms||[]).forEach(t=>add(t.term,t.meaning,{label:'Study guide: '+g.title},g.cid)));
+ return[...m.values()].sort((a,b)=>a.term.localeCompare(b.term,undefined,{sensitivity:'base'}))}
+R.glossary=function(){const all=glossary(filt),q=R.GL.q.toLowerCase(),ls=all.filter(t=>!q||(t.term+' '+t.meaning).toLowerCase().includes(q));const groups={};ls.forEach(t=>{const L=/[a-z]/i.test(t.term[0])?t.term[0].toUpperCase():'#';(groups[L]=groups[L]||[]).push(t)});
+ return`<div class="row"><h1>Glossary</h1><span class="sp"></span><button class="b" data-act="glcards" ${all.length?'':'disabled'}>Make flashcards</button></div><p class="sm mut">Every key term from your lessons and study guides, in one place. ${all.length} term${all.length===1?'':'s'}.</p>${seg()}
+ <input id="glq" placeholder="Search terms" value="${esc(R.GL.q)}" style="margin-top:12px" aria-label="Search terms">
+ <details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Add a term</summary><form id="glform"><label for="gl_t">Term</label><input id="gl_t" name="t" required><label for="gl_m">Meaning</label><textarea id="gl_m" name="m" required></textarea><label for="gl_c">Course</label><select id="gl_c" name="c">${courseOpts().map(([v,l])=>`<option value="${esc(v)}" ${v===(filt!=='all'?filt:'')?'selected':''}>${esc(l)}</option>`).join('')}</select><div class="row" style="margin-top:10px"><button class="b pri">Add</button></div></form></details>
+ ${Object.entries(groups).map(([L,ts])=>`<h2 style="margin-top:18px">${L}</h2><div class="card" style="margin-top:6px">${ts.map(t=>`<div class="res"><b>${esc(t.term)}</b> <span class="sm mut">${t.cid?esc(C(t.cid).code):''}</span><p style="margin:4px 0 0">${esc(t.meaning)}</p><p class="sm mut" style="margin:4px 0 0">${t.src.map(s=>s.lid?`<a href="#" data-lsopen="${s.lid}">${esc(s.label)}</a>`:s.gid?`${esc(s.label)} · <a href="#" data-act="gldel" data-id="${s.gid}">remove</a>`:esc(s.label)).join(' · ')}</p></div>`).join('')}</div>`).join('')||`<div class="card empty" style="margin-top:12px">${all.length?'No terms match.':'Terms appear here as you write lessons.'}</div>`}`};
+
+/* ---------- 4. calendar ---------- */
+R.CAL={m:today().slice(0,7),sel:today()};
+function calEvents(from,to){const ev=[],inR=d=>d&&d>=from&&d<=to;
+ S.courses.forEach(c=>{const st=courseStart(c);if(st)c.modules.forEach((m,i)=>{const d=addDays(st,i*7);if(inR(d))ev.push({d,k:'week',col:c.color,t:`${c.code} week ${i+1}: ${topicName(m.title)}`,done:m.done,go:'study:'+c.id+'|'+m.id})})});
+ S.tasks.forEach(t=>{if(inR(t.due))ev.push({d:t.due,k:'due',col:'#c22a2a',t:'Due: '+t.title+' ('+C(t.cid).code+')',done:['Submitted','Graded'].includes(t.status),go:'task:'+t.id})});
+ S.plans.forEach(p=>(p.days||[]).forEach(d=>{if(inR(d.date))(d.blocks||[]).forEach(b=>ev.push({d:d.date,k:'plan',col:'#0f766e',t:(b.time?b.time+' ':'')+b.task,done:b.done,go:'v:planner'}))}));
+ S.meetings.forEach(m=>{if(inR(m.date))ev.push({d:m.date,k:'meet',col:'#6d28d9',t:'Supervisor meeting'+(m.who?' · '+m.who:''),go:'v:meetings'});(m.actions||[]).forEach(a=>{if(inR(a.due))ev.push({d:a.due,k:'act',col:'#b45309',t:'Action: '+a.text,done:a.done,go:'v:meetings'})})});
+ S.sessions.forEach(s=>{if(inR(s.date))ev.push({d:s.date,k:'study',col:'#888',t:`Studied ${s.min} min${s.cid?' · '+C(s.cid).code:''}`,done:true})});
+ return ev}
+R.calendar=function(){const K=R.CAL,[y,mo]=K.m.split('-').map(Number),first=K.m+'-01',dim=new Date(y,mo,0).getDate(),last=K.m+'-'+String(dim).padStart(2,'0'),lead=(new Date(y,mo-1,1).getDay()+6)%7,t=today();
+ const ev=calEvents(addDays(first,-lead),addDays(last,7)),by={};ev.forEach(e=>(by[e.d]=by[e.d]||[]).push(e));
+ const cells=[];for(let i=0;i<42;i++){const d=addDays(first,i-lead);if(i>=35&&d>last)break;cells.push(d)}
+ const sel=(by[K.sel]||[]).sort((a,b)=>'due week meet act plan study'.indexOf(a.k)-'due week meet act plan study'.indexOf(b.k));
+ return`<div class="row"><h1>Calendar</h1><span class="sp"></span>${Platform.canDownload()?`<button class="b" data-act="icsdl">Add deadlines to my phone</button>`:''}</div>
+ <div class="row" style="margin-top:12px"><button class="b" data-act="calm" data-d="-1" aria-label="Previous month">${ico('back',18)}</button><h2 class="sp" style="text-align:center">${new Date(y,mo-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2><button class="b" data-act="calm" data-d="1" aria-label="Next month">${ico('chev',18)}</button></div>
+ <div class="cal" style="margin-top:10px">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<b>${d}</b>`).join('')}${cells.map(d=>{const e=by[d]||[];return`<button class="cd${d.slice(0,7)!==K.m?' out':''}${d===t?' now':''}${d===K.sel?' sel':''}" data-act="calday" data-d="${d}"><span>${+d.slice(8)}</span><i>${e.filter(x=>x.k!=='study').slice(0,4).map(x=>`<em style="background:${esc(x.col)}"></em>`).join('')}</i></button>`}).join('')}</div>
+ <p class="sm mut" style="margin:8px 0 0"><em class="lg" style="background:#c22a2a"></em>Deadlines <em class="lg" style="background:var(--brand)"></em>Study weeks (module colour) <em class="lg" style="background:#0f766e"></em>Plan <em class="lg" style="background:#6d28d9"></em>Meetings</p>
+ <div class="card" style="margin-top:12px"><h2>${fmt(K.sel)}</h2><ul class="list">${sel.map(e=>{const[a,b]=(e.go||'').split(/:(.*)/s);return`<li class="${e.go?'clk':''}" ${a==='study'?`data-study="${b}"`:a==='task'?`data-edit="task" data-id="${b}"`:a==='v'?`data-v="${b}"`:''}><span class="dot" style="background:${esc(e.col)}"></span><span class="sp sm" style="${e.done&&e.k!=='study'?'text-decoration:line-through;opacity:.6':''}">${esc(e.t)}</span></li>`}).join('')||'<li class="mut sm">Nothing on this day.</li>'}</ul></div>`};
+
+/* ---------- 5. podcast-style audio overviews ---------- */
+const POD_FMT={brief:['Brief','about 4 minutes','600-750 words covering the essentials of the lesson and why they matter'],critique:['Critique','about 7 minutes','1000-1200 words in which the two hosts critically examine the lesson: strengths and weaknesses of the main models, what the evidence supports, and what practitioners get wrong'],debate:['Debate','about 8 minutes','1100-1300 words in which the hosts take opposite sides on the most contested question in the lesson, argue it out with evidence, then agree where the evidence points']};
+const POD_V={A:['Maya','Kore'],B:['Andre','Charon']};
+async function podGen(ls,f){if(!Platform.hasAI())return toast(AIOFF());R.LS.busy='pod:'+f;render();
+ try{const v=await aiJSON(`Write the script for a two-host educational podcast episode about this master's lesson, for a construction project manager in Jamaica. Hosts: Maya (A), a lecturer, and Andre (B), an experienced project manager. Format: ${POD_FMT[f][0]}: ${POD_FMT[f][2]}.
+Make it a natural conversation: questions, examples, brief disagreements, plain spoken English. Use only ideas in the LESSON; you may name a theory's originators but do not invent statistics, studies or quotations, and give no (Author, Year) references. Where it fits, use school repair after Hurricane Melissa as the example. Alternate speakers; each line at most 80 words. Start with a one-line welcome naming the topic; end with a 3-point takeaway.
+Reply with only JSON: {"title":"episode title","lines":[{"s":"A","t":""}]}
+LESSON: ${ls.title}
+${lessonSrc(ls,24000)}`,'complex');
+  if(!v||!Array.isArray(v.lines)||v.lines.length<4)throw{};const pod={id:uid(),f,date:today(),title:String(v.title||ls.title),lines:v.lines.filter(l=>l&&l.t).map(l=>({s:l.s==='B'?'B':'A',t:String(l.t).replace(/[*#_]/g,'').trim()}))};
+  ls.pods=(ls.pods||[]).filter(p=>p.f!==f);ls.pods.push(pod);save('lessons');R.LS.pod=pod.id;toast('Episode ready. Tap play.')}catch(e){toast(aiErr(e))}R.LS.busy='';render()}
+const podParts=pod=>{const out=[];let cur=[],n=0;pod.lines.forEach(l=>{if(n+l.t.length>1100&&cur.length){out.push(cur);cur=[];n=0}cur.push(l);n+=l.t.length});if(cur.length)out.push(cur);return out};
+const podText=part=>part.map(l=>POD_V[l.s][0]+': '+l.t).join('\n');
+const PODP={id:'',i:0,on:false,tok:0,src:null,saving:''};
+const podTwo=()=>HOST==='self'&&Platform.hasAI()&&!!(window.AudioContext||window.webkitAudioContext);
+async function podAudio(pod,i){const txt=podText(podParts(pod)[i]),k=hashKey('POD|'+txt);
+ try{const v=await AudioStore.get(k);if(v)return await decodeClip(v)}catch(e){}
+ const model=await GemVoice.pick();const r=await Platform._post(model,{contents:[{role:'user',parts:[{text:'Read this conversation between Maya and Andre aloud as a lively, natural podcast:\n\n'+txt}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{multiSpeakerVoiceConfig:{speakerVoiceConfigs:Object.values(POD_V).map(([n,vn])=>({speaker:n,voiceConfig:{prebuiltVoiceConfig:{voiceName:vn}}}))}}}},false);
+ const j=await r.json(),part=(((j.candidates||[])[0]||{}).content||{}).parts||[],inl=(part.find(x=>x.inlineData||x.inline_data)||{}),d=inl.inlineData||inl.inline_data;if(!d||!d.data)throw{code:'failed'};
+ const rate=+((String(d.mimeType||d.mime_type||'').match(/rate=(\d+)/)||[])[1]||24000),bin=atob(d.data),n=bin.length>>1,f=new Float32Array(n);for(let x=0;x<n;x++){let s=bin.charCodeAt(2*x)|(bin.charCodeAt(2*x+1)<<8);if(s>=32768)s-=65536;f[x]=s/32768}
+ try{const c=await encodeClip(f,rate);await AudioStore.put({k,lid:'pod:'+pod.id,at:Date.now(),...c})}catch(e){}return{f,rate}}
+const findPod=id=>{for(const l of S.lessons)for(const p of l.pods||[])if(p.id===id)return p;return null};
+async function podPlay(id){const pod=findPod(id);if(!pod)return;if(PODP.id!==id){PODP.id=id;PODP.i=0}const tok=++PODP.tok;PODP.on=true;PL.on=false;PL.tok++;Speech.stop();GemVoice.unlock();render();const parts=podParts(pod);
+ try{if(podTwo()){while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){const{f,rate}=await podAudio(pod,PODP.i);if(tok!==PODP.tok)return;if(PODP.i+1<parts.length)podAudio(pod,PODP.i+1).catch(()=>{});
+   const ctx=GemVoice.ctx;if(!ctx)throw{code:'failed'};const buf=ctx.createBuffer(1,f.length,rate);buf.copyToChannel(f,0);await new Promise(ok=>{const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=Speech.rate;s.connect(ctx.destination);s.onended=ok;PODP.src=s;s.start()});if(tok!==PODP.tok)return;PODP.i++;podBar()}}
+  else{const eng=await Speech.init();if(!eng)throw{code:'nospeech'};while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){for(const l of parts[PODP.i]){if(tok!==PODP.tok)return;await Speech.say(POD_V[l.s][0]+'. '+l.t)}PODP.i++;podBar()}}}
+ catch(e){if(tok!==PODP.tok)return;PODP.on=false;render();return toast(e&&e.code==='nospeech'?Speech.why():e&&e.code==='stopped'?'Stopped':aiErr(e))}
+ if(tok===PODP.tok){PODP.on=false;if(PODP.i>=parts.length){PODP.i=0;toast('Episode finished')}render()}}
+function podStop(){PODP.on=false;PODP.tok++;try{PODP.src&&PODP.src.stop()}catch(e){}PODP.src=null;Speech.stop()}
+function podBar(){const e=$('#podst');const p=findPod(PODP.id);if(e&&p)e.textContent=`Part ${Math.min(PODP.i+1,podParts(p).length)} of ${podParts(p).length}`}
+async function podSave(id){const pod=findPod(id);if(!pod)return;if(!podTwo())return toast('Saving two-voice audio works in the Study Hub app with your Gemini key');PODP.saving=id;render();const parts=podParts(pod);
+ try{for(let i=0;i<parts.length;i++){const e=$('#podsv');if(e)e.textContent=`Saving ${i+1} of ${parts.length}…`;await podAudio(pod,i)}toast('Episode saved. It plays offline.')}catch(e){toast(aiErr(e))}PODP.saving='';render()}
+function podCard(ls){const pods=ls.pods||[],cur=pods.find(p=>p.id===R.LS.pod)||pods[pods.length-1],L=R.LS;
+ return`<div class="card" style="margin-top:12px"><div class="row"><span class="ti" style="color:var(--brand)">${ico('pod',22)}</span><h2 class="sp">Listen as a podcast</h2></div><p class="sm mut" style="margin:4px 0 8px">Two hosts talk the lesson through.${podTwo()?'':' On this device one voice reads both parts; the Study Hub app with your Gemini key gives two voices.'}</p>
+ <div class="row">${Object.entries(POD_FMT).map(([k,[n,len]])=>{const has=pods.find(p=>p.f===k);return has?`<button class="b ${cur&&cur.id===has.id?'pri':''}" data-act="podsel" data-id="${has.id}">${n}</button>`:`<button class="b" data-act="podgen" data-f="${k}" ${L.busy||!Platform.hasAI()?'disabled':''}>${L.busy==='pod:'+k?'<span class="spin"></span> Writing…':'Make '+n.toLowerCase()+' ('+len+')'}</button>`}).join('')}</div>
+ ${cur?`<div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><button class="b hl" data-act="podplay" data-id="${cur.id}">${PODP.on&&PODP.id===cur.id?'Pause':PODP.id===cur.id&&PODP.i?'Resume':'Play'} ${esc(POD_FMT[cur.f][0])}</button><span class="sm mut sp" id="podst">${PODP.id===cur.id?`Part ${Math.min(PODP.i+1,podParts(cur).length)} of ${podParts(cur).length}`:`${podParts(cur).length} parts · ${fmt(cur.date)}`}</span>${podTwo()?`<button class="lnk" data-act="podsave" data-id="${cur.id}" id="podsv">${PODP.saving===cur.id?'Saving…':'Save for offline'}</button>`:''}<button class="lnk" data-act="podregen" data-f="${cur.f}">Rewrite</button></div>
+ <details style="margin-top:8px"><summary class="sm mut" style="cursor:pointer">Transcript: ${esc(cur.title)}</summary>${cur.lines.map(l=>`<p class="sm" style="margin:6px 0"><b>${POD_V[l.s][0]}:</b> ${esc(l.t)}</p>`).join('')}</details>`:''}</div>`}
+R.lesson=(orig=>function(){const h=orig(),ls=curLesson();if(!ls||!ls.data)return h;return h.replace('<div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end',podCard(ls)+'<div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end')})(R.lesson);
+
+/* ---------- 6. strong and weak example answers ---------- */
+async function exGen(t){if(!Platform.hasAI())return toast(AIOFF());R.MK.busy='ex';render();
+ try{const v=await aiJSON(`A master's student in construction project management wants to see what good looks like before writing this assignment. Choose the most demanding part of the brief and write two short extracts answering it: a STRONG extract at ${SET().bounds[0][0]} level (critical, evidenced, applied to Jamaican public-sector practice, well structured) and a WEAK extract at a bare pass (descriptive, generic, unsupported claims). Each 300-420 words. Where a citation would go, write [citation] rather than inventing a reference. Then annotate each: what makes it strong or weak, linked to the RUBRIC criteria by name.
+ASSIGNMENT: ${t.title}
+BRIEF: ${briefOf(t)}
+RUBRIC: ${t.rubric?t.rubric.criteria.map(c=>c.name).join(' | '):'(standard master\'s criteria)'}
+Reply with only JSON: {"part":"which part of the brief the extracts answer","strong":{"text":"","notes":["4-5 annotations"]},"weak":{"text":"","notes":["4-5 annotations"]}}`,'complex');
+  if(!v||!v.strong||!v.weak)throw{};t.exemplar={date:today(),part:String(v.part||''),strong:{text:String(v.strong.text||''),notes:(v.strong.notes||[]).map(String)},weak:{text:String(v.weak.text||''),notes:(v.weak.notes||[]).map(String)}};save('tasks')}catch(e){toast(aiErr(e))}R.MK.busy='';render()}
+function exCard(t){const x=t.exemplar;return`<div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">See what good looks like</h2>${B2('exgen',R.MK.busy==='ex',x?'Write new examples':'Strong and weak examples',x?'':'hl',!Platform.hasAI())}</div>
+ ${x?`<p class="sm mut" style="margin:4px 0 0">Answering: ${esc(x.part)}. Invented examples to learn from; don't copy them into your work.</p>
+ <div class="grid" style="margin-top:10px">${[['strong','Strong answer','var(--ok)'],['weak','Weak answer','var(--red)']].map(([k,n,col])=>`<div style="border-left:5px solid ${col};padding-left:12px"><h3>${n}</h3><p class="note-body sm">${esc(x[k].text)}</p><h3 style="margin-top:8px">Why</h3>${list(x[k].notes)}</div>`).join('')}</div>`:`<p class="sm mut" style="margin:4px 0 0">Get two short example answers to the hardest part of this brief, one strong and one weak, with notes on why, before you write.</p>`}</div>`}
+R.mark=(orig=>function(){const h=orig(),t=S.tasks.find(x=>x.id===R.MK.tid);if(!t||!briefOf(t))return h;return h.replace('<div class="card" style="margin-top:12px"><h2>Submit',exCard(t)+'<div class="card" style="margin-top:12px"><h2>Submit')})(R.mark);
+
+/* ---------- 7. transcript and certificates ---------- */
+function courseRecord(c){const n=c.modules.length,d=c.modules.filter(m=>m.done).length,hrs=S.sessions.filter(s=>s.cid===c.id).reduce((a,s)=>a+ +s.min,0)/60,tq=c.modules.filter(m=>m.tq!=null),outs=outcomesOf(c),ms=outs.filter((o,i)=>{const l=mLevel(c.id,i);return l&&l.v>=.8}).length,doneAt=d===n&&n?c.modules.map(m=>m.doneAt||'').sort().pop():'';
+ return{c,n,d,hrs,avg:avg(c.id),tqAvg:tq.length?Math.round(tq.reduce((a,m)=>a+ +m.tq,0)/tq.length):null,outs,ms,complete:n>0&&d===n,doneAt,tasks:S.tasks.filter(t=>t.cid===c.id&&+t.weight>0)}}
+R.transcript=function(){const rs=S.courses.map(courseRecord),nm=SET().name||'';
+ return`<h1>Transcript &amp; certificates</h1><p class="sm mut">A record of your self-study: modules, grades, hours and outcomes. Download it as a PDF for your continuing professional development (CPD) record. It records self-directed study, not an academic award.</p>
+ <div class="card" style="margin-top:12px"><label for="tr_n" style="margin-top:0">Name on your transcript and certificates</label><input id="tr_n" value="${esc(nm)}" placeholder="Your full name"><div class="row" style="margin-top:10px">${Platform.canDownload()?`<button class="b pri" data-act="trpdf" ${rs.length?'':'disabled'}>Download transcript (PDF)</button>`:'<p class="sm mut">Downloads are not available in this view.</p>'}</div></div>
+ ${rs.map(r=>`<div class="card" style="margin-top:12px;border-top:6px solid ${esc(r.c.color)}"><div class="row"><div class="sp"><span class="sm mut">${esc(r.c.code)}</span><h2>${esc(r.c.name)}</h2></div>${r.complete?'<span class="tag ok">Complete</span>':`<span class="tag">${r.d}/${r.n} topics</span>`}</div>
+ <p class="sm" style="margin:8px 0 0">${r.hrs.toFixed(1)} hours studied${r.avg!=null?` · weighted grade ${r.avg}%`:''}${r.tqAvg!=null?` · topic quizzes ${r.tqAvg}%`:''}${r.outs.length?` · ${r.ms} of ${r.outs.length} outcomes mastered`:''}${r.doneAt?` · completed ${fmt(r.doneAt)}`:''}</p>
+ ${r.tasks.length?`<ul class="list sm" style="margin-top:4px">${r.tasks.map(t=>`<li><span class="sp">${esc(t.title)} <span class="mut">(${esc(t.weight)}%)</span></span><span>${t.grade!==''&&t.grade!=null?esc(t.grade)+'%':'—'}</span></li>`).join('')}</ul>`:''}
+ ${r.complete&&Platform.canDownload()?`<button class="b hl" style="margin-top:10px" data-act="certpdf" data-id="${r.c.id}">${ico('award',18)} Certificate (PDF)</button>`:''}</div>`).join('')||'<div class="card empty" style="margin-top:12px">No courses yet.</div>'}`};
+async function jsPDFlib(){if(!(window.jspdf&&window.jspdf.jsPDF))await loadJS('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');return window.jspdf.jsPDF}
+const pdfSafe=s=>String(s??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').replace(/[^\x20-\x7E\xA0-\xFF\n]/g,'');
+async function transcriptPDF(){const J=await jsPDFlib(),doc=new J({unit:'mm',format:'a4'}),W=210,nm=SET().name||'';let y=20;
+ const line=(t,sz=10,b=false,x=18,wid=W-36)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.splitTextToSize(pdfSafe(t),wid).forEach(l=>{if(y>280){doc.addPage();y=20}doc.text(l,x,y);y+=sz*0.45})};
+ doc.setFillColor(34,48,122);doc.rect(0,0,W,12,'F');line('Study Hub · Record of self-directed study',16,true);y+=2;line((nm?nm+'  ·  ':'')+PROGRAMME.name.replace(' (self-study)',''),11);line('Issued '+new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}),9);y+=4;
+ const rs=S.courses.map(courseRecord);const th=rs.reduce((a,r)=>a+r.hrs,0),dn=rs.filter(r=>r.complete).length;line(`Summary: ${dn} of ${rs.length} modules complete · ${th.toFixed(1)} hours of recorded study`,10,true);y+=3;
+ rs.forEach(r=>{if(y>250){doc.addPage();y=20}doc.setDrawColor(220);doc.line(18,y,W-18,y);y+=6;line(`${r.c.code}  ${r.c.name}`,12,true);
+  line(`${r.complete?'Complete'+(r.doneAt?' ('+fmt(r.doneAt)+')':''):r.d+' of '+r.n+' topics done'} · ${r.hrs.toFixed(1)} h${r.avg!=null?' · weighted grade '+r.avg+'%':''}${r.tqAvg!=null?' · topic quizzes '+r.tqAvg+'%':''}`,9);
+  r.tasks.forEach(t=>line(`- ${t.title} (${t.weight}%): ${t.grade!==''&&t.grade!=null?t.grade+'%':'not yet graded'}${S.subs.some(s=>s.tid===t.id)?' [AI-marked estimate]':''}`,9,false,22,W-40));
+  if(r.outs.length){line(`Learning outcomes mastered: ${r.ms} of ${r.outs.length}`,9);r.outs.forEach((o,i)=>{const l=mLevel(r.c.id,i);line(`  ${mWord(l)[0]}: ${o}`,8,false,24,W-42)})}y+=3});
+ y+=4;line('This transcript records self-directed study tracked in Study Hub. Grades marked as AI estimates were produced by automated marking against a rubric and are not academic awards.',8);
+ dl('study-hub-transcript-'+today()+'.pdf',doc.output('blob'))}
+async function certPDF(cid){const r=courseRecord(S.courses.find(c=>c.id===cid)),J=await jsPDFlib(),doc=new J({unit:'mm',format:'a4',orientation:'landscape'}),W=297,H=210,nm=SET().name||'';
+ doc.setDrawColor(34,48,122);doc.setLineWidth(3);doc.rect(10,10,W-20,H-20);doc.setLineWidth(.6);doc.setDrawColor(255,210,63);doc.rect(15,15,W-30,H-30);
+ const ctr=(t,y,sz,b)=>{doc.setFont('times',b?'bold':'normal');doc.setFontSize(sz);doc.text(pdfSafe(t),W/2,y,{align:'center'})};
+ doc.setTextColor(34,48,122);ctr('Certificate of Completion',48,34,true);doc.setTextColor(60);ctr('Self-directed study',58,13);ctr('This records that',78,13);doc.setTextColor(20);ctr(nm||'________________________',94,28,true);doc.setTextColor(60);ctr('completed the self-study module',108,13);doc.setTextColor(34,48,122);ctr(r.c.code+'  '+r.c.name,122,20,true);doc.setTextColor(60);
+ ctr(`${r.n} weekly topics · ${r.hrs.toFixed(1)} hours of recorded study${r.avg!=null?' · weighted grade '+r.avg+'%':''}${r.outs.length?' · '+r.ms+' of '+r.outs.length+' learning outcomes mastered':''}`,136,11);
+ ctr('Completed '+(r.doneAt?new Date(r.doneAt+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):fmt(today())),146,11);
+ doc.setFontSize(8);doc.setFont('helvetica','normal');doc.text(pdfSafe('Part of '+PROGRAMME.name+', tracked in Study Hub. A record of self-directed learning for CPD purposes; not an academic award.'),W/2,H-24,{align:'center'});
+ dl(r.c.code+'-certificate.pdf',doc.output('blob'))}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.closest('#dform'))return;const d=t.dataset;
+ switch(d.act){
+  case'pregen':return preGen(R.CO.id);
+  case'rpgo':{const G=R.RP,sc=RP_SCEN.find(x=>x.k===G.k);const cu=$('#rp_c');if(cu)G.custom=cu.value.trim();if(G.k==='custom'&&G.custom.length<15)return toast('Describe who the AI should play and your goal');
+   const P={id:uid(),k:G.k,cid:G.cid,date:today(),title:G.k==='custom'?G.custom.slice(0,70):sc.t,who:G.k==='custom'?G.custom:sc.who,goal:G.k==='custom'?'The goal you described':sc.goal,role:G.k==='custom'?'Them':sc.t.split(' ')[0],msgs:[],score:null};S.roleplays.push(P);G.on=P.id;save('roleplays');return rpTurn('')}
+  case'rpopen':R.RP.on=d.id;render();return window.scrollTo(0,0);case'rpexit':R.RP.on='';return render();
+  case'rpscore':return rpScore();
+  case'rpagain':{const P=rpCur();if(!P)return;R.RP.k=P.k;R.RP.cid=P.cid;if(P.k==='custom')R.RP.custom=P.who;R.RP.on='';render();return $('[data-act="rpgo"]')&&$('[data-act="rpgo"]').click()}
+  case'glcards':{const ts=glossary(filt),have=new Set(S.cards.map(c=>c.q));let n=0;ts.forEach(t=>{const q='What is meant by "'+t.term+'"?';if(have.has(q))return;S.cards.push({id:uid(),cid:t.cid||(filt!=='all'?filt:''),q,a:t.meaning,box:1,next:today()});n++});save('cards');return toast(n?n+' flashcards added':'All terms already have flashcards')}
+  case'gldel':e.preventDefault();S.glossary=S.glossary.filter(x=>x.id!==d.id);save('glossary');return render();
+  case'calm':{const[y,m]=R.CAL.m.split('-').map(Number),dt=new Date(y,m-1+ +d.d,1);R.CAL.m=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');return render()}
+  case'calday':R.CAL.sel=d.d;if(d.d.slice(0,7)!==R.CAL.m)R.CAL.m=d.d.slice(0,7);return render();
+  case'podgen':case'podregen':{const ls=curLesson();if(ls)podGen(ls,d.f);return}
+  case'podsel':R.LS.pod=d.id;if(PODP.id!==d.id)podStop();return render();
+  case'podplay':if(PODP.on&&PODP.id===d.id){podStop();return render()}return podPlay(d.id);
+  case'podsave':e.preventDefault();return podSave(d.id);
+  case'exgen':{const t2=S.tasks.find(x=>x.id===R.MK.tid);const x=$('#mk_x');if(x)R.MK.text=x.value;return t2&&exGen(t2)}
+  case'trpdf':return transcriptPDF().catch(()=>toast('The PDF could not be made. Check your connection and try again.'));
+  case'certpdf':return certPDF(d.id).catch(()=>toast('The PDF could not be made. Check your connection and try again.'));
+ }});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='rp_k'){R.RP.k=t.value;return render()}if(t.id==='rp_m'){R.RP.cid=t.value;return}
+ if(t.id==='tr_n'){SET().name=t.value.trim();save('settings');return toast('Name saved')}});
+document.addEventListener('input',e=>{if(e.target.id==='glq'){R.GL.q=e.target.value;const p=e.target.selectionStart;render();const s=$('#glq');s.focus();s.setSelectionRange(p,p)}if(e.target.id==='rp_c')R.RP.custom=e.target.value});
+document.addEventListener('submit',e=>{const f=e.target;
+ if(f.id==='rpform'){e.preventDefault();const v=String(new FormData(f).get('t')||'').trim();if(v)rpTurn(v);return}
+ if(f.id==='glform'){e.preventDefault();const fd=new FormData(f),tm=String(fd.get('t')||'').trim(),mn=String(fd.get('m')||'').trim();if(!tm||!mn)return;S.glossary.push({id:uid(),cid:String(fd.get('c')||''),term:tm,meaning:mn});save('glossary');render();return toast('Term added')}});
+/* stop the podcast when leaving the lesson or starting read-aloud */
+document.addEventListener('click',e=>{if(PODP.on&&e.target.closest('[data-act="listen"],[data-pl="toggle"]')){podStop();render()}},true);
 
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.some(x=>x[0]===v)&&v!==view){view=v;render()}});
 render();
