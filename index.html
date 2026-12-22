@@ -132,6 +132,9 @@ header.top .brand{min-height:44px}
  header.top{padding-bottom:14px}.day{min-height:70px;padding:4px}.chip{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.gstep{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.gstep .gi{width:30px;height:30px;flex:none;border-radius:99px;display:grid;place-items:center;font-weight:700;background:var(--line)}.gstep.ok .gi{background:var(--ok);color:#fff}.gstep.ok b{color:var(--ok)}@media(max-width:560px){.gstep{flex-wrap:wrap}.gstep>.sp{flex:1 1 calc(100% - 42px)}.gstep>button{margin-left:42px}}
+.rub{width:100%;border-collapse:collapse;margin-top:8px;min-width:560px}.rub th,.rub td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line);font-size:14px}.rub th{font-size:13px;color:var(--mut)}
+.hbars{display:flex;gap:6px;height:160px;margin-top:12px}.hbars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}.hbars em{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}.hbars i{display:block;width:100%;max-width:34px;min-height:2px;background:var(--brand);border-radius:6px 6px 2px 2px}.hbars b{font-size:11px;margin-top:3px;min-height:14px}.hbars span{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;max-width:100%}
 </style>
 </head>
 <body>
@@ -370,10 +373,10 @@ const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);retu
 const diff=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
 const fmt=s=>s?new Date(s+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}):'';
 const COLORS=['#22307a','#c2410c','#0f766e','#9d174d','#4d7c0f','#6d28d9','#b45309','#0369a1'];
-const KEYS=['courses','tasks','notes','cards','sessions','readings','library','projects','papers','media','quizzes','maps','refs','briefs','feedback','plans','meetings','settings','lessons'];
+const KEYS=['courses','tasks','notes','cards','sessions','readings','library','projects','papers','media','quizzes','maps','refs','briefs','feedback','plans','meetings','settings','lessons','subs','mastery','nbooks'];
 const BOX=[1,2,4,8,16,32];
-const VIEWS=[['home','Home'],['courses','Learn'],['course','Module'],['lesson','Lesson'],['lessons','Lessons'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['notes','Notes'],['map','Concept map'],['voice','Voice notes'],['tasks','Assignments'],['brief','Assignment helper'],['feedback','Draft feedback'],['grades','Grades'],['refs','Citations'],['research','Research'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['reader','Reader'],['media','Media'],['meetings','Supervisor log'],['morehub','More'],['planner','Weekly plan'],['timer','Timer'],['share','Share'],['more','Settings & backup']];
-const GROUPS=[['Home','home',['home']],['Learn','courses',['courses','course','lesson','lessons','cards','quiz','tutor','notes','map','voice']],['Assignments','tasks',['tasks','brief','feedback','grades','refs']],['Research','research',['research','diss','readings','books','reader','media','meetings']],['More','morehub',['morehub','planner','timer','share','more']]];
+const VIEWS=[['home','Home'],['courses','Learn'],['course','Module'],['lesson','Lesson'],['lessons','Lessons'],['cards','Flashcards'],['quiz','Quizzes'],['tutor','AI tutor'],['notes','Notes'],['map','Concept map'],['voice','Voice notes'],['tasks','Assignments'],['mark','Submit & mark'],['progress','Progress'],['notebook','Study notebook'],['brief','Assignment helper'],['feedback','Draft feedback'],['grades','Grades'],['refs','Citations'],['research','Research'],['diss','Dissertation'],['readings','Readings'],['books','Books'],['reader','Reader'],['media','Media'],['meetings','Supervisor log'],['morehub','More'],['planner','Weekly plan'],['timer','Timer'],['share','Share'],['more','Settings & backup']];
+const GROUPS=[['Home','home',['home']],['Learn','courses',['courses','course','lesson','lessons','cards','quiz','tutor','notes','map','voice','progress','notebook']],['Assignments','tasks',['tasks','mark','brief','feedback','grades','refs']],['Research','research',['research','diss','readings','books','reader','media','meetings']],['More','morehub',['morehub','planner','timer','share','more']]];
 const lastIn={};
 
 function sample(){
@@ -1250,7 +1253,7 @@ R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?l
  ${(d.mistakes||[]).length?`<div class="card" style="margin-top:12px" data-pls="mist"><h2>Common mistakes</h2>${list(d.mistakes)}</div>`:''}
  ${(d.debates||[]).length?`<div class="card" style="margin-top:12px"><h2>Debates and research directions</h2>${list(d.debates)}</div>`:''}
  ${(d.research||[]).length?`<div class="card" style="margin-top:12px"><h2>Key research on this topic</h2><p class="sm mut">Real, highly cited publications found for this lesson.</p>${d.research.map((w,k)=>`<div class="res"><b>${esc(w.title)}</b><br><span class="sm mut">${esc(w.authors)} (${esc(w.year)})${w.venue?' · '+esc(w.venue):''} · cited ${esc(w.cites)}×</span><div class="links">${/^https:/.test(w.doi)?`<a href="${esc(w.doi)}" target="_blank" rel="noopener">Open ↗</a>`:''}<a href="#" data-act="lsrsave" data-k="${k}">Add to Readings</a></div></div>`).join('')}</div>`:''}
- ${(d.questions||[]).length?`<div class="card" style="margin-top:12px" data-pls="qs"><h2>Check your understanding</h2><p class="sm mut">Answer in your head or on paper first, then reveal.</p>${d.questions.map((q,k)=>`<div class="res"><b>${k+1}. ${esc(q.q)}</b><div style="margin-top:6px">${L.show[k]?`<p class="sm" style="margin:0;color:var(--ok)">${esc(q.a)}</p>`:`<button class="b" style="min-height:36px" data-act="lsans" data-k="${k}">Show answer</button>`}</div></div>`).join('')}</div>`:''}
+ ${(d.questions||[]).length?`<div class="card" style="margin-top:12px" data-pls="qs"><h2>Check your understanding</h2><p class="sm mut">Answer in your head or on paper first, then reveal.</p>${d.questions.map((q,k)=>`<div class="res"><b>${k+1}. ${esc(q.q)}</b><div style="margin-top:6px">${L.show[k]||(m&&(m.qs||[]).includes(k))?`<p class="sm" style="margin:0;color:var(--ok)">${esc(q.a)}</p>`:`<button class="b" style="min-height:36px" data-act="lsans" data-k="${k}">Show answer</button>`}</div></div>`).join('')}</div>`:''}
  ${d.apply?`<div class="card" style="margin-top:12px"><h2>Apply it to your work</h2><p style="white-space:pre-wrap" data-hsec="ap">${hlBody(ls,'ap',d.apply)}</p><button class="b" data-act="lsnote">Write my answer as a note</button></div>`:''}
  <div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">Books for this topic</h2>${!d.books||!d.books.length?B2('lsbooks',L.busy==='books','Suggest books','',!Platform.hasAI()):''}</div>
  ${books.length?books.map((b,k)=>{const mine=S.library.find(x=>x.asset&&x.title.toLowerCase().includes(String(b.title).toLowerCase().slice(0,25)));const fr=L.free[ls.id+'|'+k];return`<div class="res"><h3>${esc(b.title)}${b.verified?' <span class="tag ok" title="Found in library records">✓ verified</span>':''}</h3>${b.authors||b.year?`<span class="sm mut">${esc(b.authors||'')}${b.year?` (${esc(b.year)})`:''}</span>`:''}${b.chapters?`<p class="sm" style="margin:4px 0 0"><b>Read:</b> ${esc(b.chapters)}</p>`:''}${b.why?`<p class="sm mut" style="margin:2px 0 0">${esc(b.why)}</p>`:''}
@@ -1260,7 +1263,7 @@ R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?l
  <p class="sm mut" style="margin-bottom:0">Only free, legal copies are searched: public-domain and open-access books. Book suggestions come from the AI, so check titles and editions.</p></div>
  <div class="card" style="margin-top:12px"><h2>Citation check</h2>${d.citeCheck?`<p class="sm" style="margin:6px 0 0">${d.citeCheck.ok} citation${d.citeCheck.ok===1?'':'s'} matched to published records${d.citeCheck.removed?` · <b>${d.citeCheck.removed} removed</b> because they could not be found (${esc(d.citeCheck.removedList.join(', '))})`:' · none removed'}${d.citeCheck.unchecked?` · ${d.citeCheck.unchecked} not checked (no connection)`:''}${d.citeCheck.booksRemoved?` · ${d.citeCheck.booksRemoved} unverifiable book${d.citeCheck.booksRemoved>1?'s':''} left out`:''}.${d.citeCheck.web?'':' Full checking runs in the Study Hub app.'}</p>`:`<p class="sm mut" style="margin:6px 0 8px">This lesson was written before automatic citation checking.</p>`}${Platform.canFetchWeb?`<button class="b" style="margin-top:8px" data-act="lscite" ${L.busy==='cite'?'disabled':''}>${L.busy==='cite'?'<span class="spin"></span> Checking…':'Check citations now'}</button>`:''}<p class="sm mut" style="margin:8px 0 0">Before quoting anything in an assignment, open the source and confirm it says what the lesson says.</p></div>
  ${(ls.hl||[]).length?`<div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">My highlights (${ls.hl.length})</h2><button class="b" data-act="lshlnote">Save to Notes</button></div>${ls.hl.map((x,k)=>`<div class="res row" style="flex-wrap:nowrap;align-items:flex-start"><span class="sp" style="background:#ffe27a;color:#1d1a00;padding:4px 8px;border-radius:6px">${esc(x.t)}</span><button class="b" style="min-height:36px;padding:0 10px;flex:none" data-act="lshldel" data-k="${k}" aria-label="Remove highlight">×</button></div>`).join('')}</div>`:''}
- <div class="row" style="margin-top:16px"><button class="b hl" data-act="lscards">Make flashcards from this</button><button class="b" data-act="lstutor">Ask the tutor</button>${m?`<button class="b ${m.done?'':'pri'}" data-act="lsdone">${m.done?'✓ Done':'Mark this week done'}</button>`:''}</div>
+ ${m?lessonGate(ls,m):''}${ls.parent?parentLink(ls):''}<div class="row" style="margin-top:16px"><button class="b hl" data-act="lsguide">Teach me step by step</button><button class="b" data-act="lscards">Make flashcards from this</button><button class="b" data-act="lstutor">Ask the tutor</button></div>
  <div class="row" style="margin-top:8px">${m?`<button class="b" data-act="lsgen" ${L.busy?'disabled':''}>${L.busy==='gen'?'<span class="spin"></span> <span id="lsprog">'+esc(L.prog||'')+'</span>':(d.depth==='deep'?'Write a new version':'Rewrite as an in-depth lesson')}</button>`:''}${old.length?`<span class="sm mut">${old.length} earlier version${old.length>1?'s':''} kept: ${old.map(o=>`<a href="#" data-lsopen="${o.id}">${fmt(o.date)}</a>`).join(', ')}</span>`:''}${ls.old?'<span class="tag due">Earlier version</span>':''}</div>
  <div id="hlbar" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:8;gap:8px"><button class="b hl" data-act="lshl" style="box-shadow:0 6px 18px rgba(0,0,0,.25)">Highlight</button></div>`};
 const LESSON_JSON=`{"time":"estimated study time, e.g. About 2 hours","objectives":["4 learning objectives"],"overview":"2-3 sentence introduction","sections":[{"heading":"","body":"several paragraphs"}],"example":{"title":"","body":"a worked example or short case with numbers where relevant"},"terms":[{"term":"","meaning":""}],"mistakes":["3-4 common misconceptions or mistakes"],"questions":[{"q":"","a":"model answer, 2-4 sentences"}],"apply":"a short practical task applying this to the student's own projects","books":[{"title":"exact book title","authors":"","year":"","chapters":"which chapters or topics to read for this week","why":"one line"}]}`;
@@ -1423,8 +1426,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data
   case'lscite':{L.busy='cite';render();checkLesson(ls.data,ls.title).then(()=>{save('lessons');L.busy='';render();const c=ls.data.citeCheck;toast(c.removed||c.booksRemoved?`Removed ${c.removed} unverifiable citation${c.removed===1?'':'s'}${c.booksRemoved?' and '+c.booksRemoved+' book'+(c.booksRemoved>1?'s':''):''}`:'All citations checked out')}).catch(()=>{L.busy='';render();toast('Check failed. Try again with a connection.')});return}
   case'lsrsave':{e.preventDefault();const w=ls.data.research[+d.k],ref=`${w.authors} (${w.year}) ${w.title}. ${w.venue}${w.doi?'. '+w.doi:''}`;if(S.readings.some(x=>x.ref===ref))return toast('Already in Readings');S.readings.push({id:uid(),cid:ls.cid,ref,status:'To read',notes:'Key research for "'+ls.title+'"'});save('readings');return toast('Added to Readings')}
   case'lsgo':Object.assign(L,{mid:d.mid,lid:'',show:{}});render();window.scrollTo(0,0);if(!lessonOf(d.mid)&&Platform.hasAI())genLesson();return;
-  case'lsans':L.show[+d.k]=true;return render();
-  case'lsdone':m.done=!m.done;save('courses');render();return toast(m.done?'Week ticked off':'Marked not done');
+  case'lsans':L.show[+d.k]=true;if(m){m.qs=[...new Set([...(m.qs||[]),+d.k])];if(m.qs.length>=(ls.data.questions||[]).length)m.qa=true;save('courses');checkDone(m)}return render();
+  case'lsdone':m.done=!m.done;if(!m.done)m.ft=false;save('courses');render();return toast(m.done?'Week ticked off':'Marked not done');
   case'lsread':{const b=lessonBooks(ls.data)[+d.k];const ref=(b.authors?b.authors+' ':'')+(b.year?'('+b.year+') ':'')+b.title;if(S.readings.some(r=>r.ref===ref))return toast('Already in Readings');S.readings.push({id:uid(),cid:ls.cid,ref,status:'To read',notes:(b.chapters?'For "'+ls.title+'": '+b.chapters:'')});save('readings');return toast('Added to Readings')}
   case'lsfree':{const k=ls.id+'|'+d.k,b=lessonBooks(ls.data)[+d.k];if(!Platform.canFetchWeb){L.free[k]={busy:false,res:[],msg:'Searching for free copies works in the Study Hub app (web, Windows or Android). Use the links below here.'};return render()}
    L.free[k]={busy:true,res:[]};render();findFree(b).then(res=>{L.free[k]={busy:false,res};render()}).catch(()=>{L.free[k]={busy:false,res:[],msg:'Search failed. Check your connection and try again.'};render()});return}
@@ -1438,7 +1441,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0536';
+const APP_BUILD=/*BUILD*/'2026.12.22-1351';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1508,7 +1511,7 @@ function progBanner(){if(S.courses.some(c=>/^CPM7\d\d$/.test(c.code)))return'';c
  <form id="progform" class="row" style="margin-top:12px;align-items:flex-end"><div style="flex:1 1 170px"><label for="pg_d" style="color:#fff">Start date</label><input id="pg_d" name="d" type="date" value="${nx}"></div>${isSample?'<label class="chk" style="color:#fff;margin:0"><input type="checkbox" name="clr" checked><span>Remove the sample content</span></label>':''}<button class="b hl">Load the programme</button></form></div>`}
 R.courses=function(){const nt=nextTopic();
  return`<h1>Learn</h1>${progBanner()}
- ${tiles([['lessons','lessons','Lessons',`${S.lessons.filter(l=>!l.old).length} written`],['cards','cards','Flashcards',`${S.cards.length} cards`,dueCards().length?dueCards().length+' due':''],['quiz','quiz','Quizzes','Exam practice'],['tutor','tutor','AI tutor','Ask anything'],['notes','notes','Notes',`${S.notes.length} notes`],['map','map','Concept map','See the big picture'],['voice','voice','Voice notes','Talk it through']])}
+ ${tiles([['lessons','lessons','Lessons',`${S.lessons.filter(l=>!l.old).length} written`],['cards','cards','Flashcards',`${S.cards.length} cards`,dueCards().length?dueCards().length+' due':''],['quiz','quiz','Quizzes','Exam practice'],['tutor','tutor','AI tutor','Ask anything'],['notes','notes','Notes',`${S.notes.length} notes`],['map','map','Concept map','See the big picture'],['voice','voice','Voice notes','Talk it through'],['progress','grades','Progress','Pace, mastery, trends',nudges().length?nudges().length+' alert'+(nudges().length>1?'s':''):''],['notebook','books','Study notebook','Learn from your own PDFs']])}
  <div class="row" style="margin-top:22px"><h2 class="sp">My courses</h2><button class="b" data-add="course">Add course</button></div>
  <div class="mods">${S.courses.map(c=>{const n=c.modules.length,d=c.modules.filter(m=>m.done).length,p=pct(d,n),cur=nt&&nt.c.id===c.id,st=p===100?'Complete':d||S.lessons.some(l=>l.cid===c.id)?'In progress':'Not started';
   return`<button class="mod${cur?' cur':''}" data-co="${c.id}" style="--c:${esc(c.color)}"><span class="mc">${esc(c.code)}</span><b>${esc(c.name)}</b><span class="bar"><i style="width:${p}%;background:${esc(c.color)}"></i></span><span class="row sm mut" style="gap:8px"><span>${d}/${n} topics</span><span class="sp"></span><span class="tag${p===100?' ok':cur?' due':''}">${cur?'Current':st}</span></span></button>`}).join('')||'<div class="card empty">No courses yet. Load the programme above or add a course.</div>'}</div>`};
@@ -1520,10 +1523,10 @@ R.course=function(){const c=S.courses.find(x=>x.id===R.CO.id);if(!c)return R.cou
  ${guide?`<button class="card clk rowcard" data-edit="note" data-id="${guide.id}">${ico('notes')}<span class="sp"><b>Module guide</b><br><span class="sm mut">Learning outcomes, assessment and how to study</span></span>${ico('chev',18)}</button>`:''}
  <div class="card" style="margin-top:12px"><h2>Topics</h2>${c.modules.map((m,i)=>{const ls=lessonOf(m.id),cur=nt&&nt.id===m.id,dt=(m.title.match(/·\s*([^—]+?)\s*—/)||[])[1];return`<div class="wk${m.done?' done':''}${cur?' cur':''}"><button class="n" data-mod-t="${c.id}|${m.id}" aria-label="${m.done?'Mark not done':'Mark done'}">${m.done?ico('check',18):i+1}</button><button class="wt" data-study="${c.id}|${m.id}"><b>${esc(topicName(m.title))}</b><span class="sm mut">${dt?esc(dt)+' · ':''}${ls?'Lesson ready':'Lesson not written yet'}</span></button>${ico('chev',18)}</div>`}).join('')}
  <form class="row" data-addmod="${c.id}" style="margin-top:12px"><input name="t" placeholder="Add a topic" aria-label="New topic" style="flex:1"><button class="b">Add</button></form></div>
- <div class="grid" style="margin-top:12px"><div class="card"><div class="row"><h2 class="sp">Assessment</h2><button class="lnk" data-v="grades">Grades ${ico('chev',16)}</button></div><ul class="list">${ts.map(x=>`<li class="clk" data-edit="task" data-id="${x.id}"><div class="sp"><b class="sm" style="display:block">${esc(x.title)}</b><span class="sm mut">${x.due?fmt(x.due):''}${+x.weight?' · '+esc(x.weight)+'%':''}</span></div>${dueTag(x)}</li>`).join('')||'<li class="mut sm">No assignments.</li>'}</ul></div>
+ <div class="grid" style="margin-top:12px"><div class="card"><div class="row"><h2 class="sp">Assessment</h2><button class="lnk" data-v="mark">Submit &amp; mark ${ico('chev',16)}</button></div><ul class="list">${ts.map(x=>`<li class="clk" data-edit="task" data-id="${x.id}"><div class="sp"><b class="sm" style="display:block">${esc(x.title)}</b><span class="sm mut">${x.due?fmt(x.due):''}${+x.weight?' · '+esc(x.weight)+'%':''}</span></div>${dueTag(x)}</li>`).join('')||'<li class="mut sm">No assignments.</li>'}</ul></div>
  <div class="card"><div class="row"><h2 class="sp">Readings</h2><button class="lnk" data-v="readings">All ${ico('chev',16)}</button></div><ul class="list">${rd.map(r=>`<li class="clk" data-edit="reading" data-id="${r.id}"><span class="sp sm">${esc(r.ref)}</span><span class="tag${r.status==='Done'?' ok':''}">${esc(r.status)}</span></li>`).join('')||'<li class="mut sm">No readings.</li>'}</ul></div></div>`};
 /* ----- Assignments, Research, More hubs ----- */
-const _tasks=R.tasks;R.tasks=function(){return'<h1>Assignments</h1>'+tiles([['brief','brief','Assignment helper','Break down a brief'],['feedback','feedback','Draft feedback','Check your draft'],['grades','grades','Grades','What you need'],['refs','refs','Citations',`${S.refs.length} references`]])+`<div style="height:18px"></div>`+_tasks().replace(/<h1>Assignments<\/h1>/,'<h1 style="font-size:26px">All assignments</h1>')+(Platform.canDownload()&&openTasks().some(t=>t.due)?`<div class="row" style="margin-top:12px"><button class="b" data-act="icsdl">${ico('plan',18)} Add deadlines to my phone calendar</button></div>`:'')};
+const _tasks=R.tasks;R.tasks=function(){return'<h1>Assignments</h1>'+tiles([['mark','feedback','Submit & mark','AI marking with a rubric'],['brief','brief','Assignment helper','Break down a brief'],['feedback','feedback','Draft feedback','Check your draft'],['grades','grades','Grades','What you need'],['refs','refs','Citations',`${S.refs.length} references`]])+`<div style="height:18px"></div>`+_tasks().replace(/<h1>Assignments<\/h1>/,'<h1 style="font-size:26px">All assignments</h1>')+(Platform.canDownload()&&openTasks().some(t=>t.due)?`<div class="row" style="margin-top:12px"><button class="b" data-act="icsdl">${ico('plan',18)} Add deadlines to my phone calendar</button></div>`:'')};
 R.research=function(){return`<h1>Research</h1>${tiles([['diss','diss','Dissertation',S.projects.length?`${S.papers.length} papers`:'Plan and research'],['readings','readings','Readings',`${S.readings.filter(r=>r.status!=='Done').length} to read`],['books','books','Books & reader',`${S.library.length} in library`],['media','media','Videos & podcasts',`${S.media.length} saved`],['meetings','meet','Supervisor log',`${S.meetings.length} meetings`]])}`};
 R.morehub=function(){return`<h1>More</h1>${tiles([['planner','plan','Weekly plan','AI study schedule'],['timer','timer','Study timer','Focus sessions'],['share','share','Share','With classmates'],['more','settings','Settings & backup',HOST==='self'?(Platform.ready?'Signed in':'Account, AI key'):'Backup']])}`};
 /* ----- navigation ----- */
@@ -1752,6 +1755,353 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='search'){R.q=e.target.value;const p=e.target.selectionStart;render();const s=$('#search');s.focus();s.setSelectionRange(p,p)}});
 document.addEventListener('submit',e=>{if(e.target.id==='bookq'){e.preventDefault();{const f=new FormData(e.target);return findBooks(String(f.get('q')||'').trim(),f.get('lv'))}}const c=e.target.dataset.addmod;if(!c)return;e.preventDefault();const v=String(new FormData(e.target).get('t')||'').trim();if(!v)return;S.courses.find(x=>x.id===c).modules.push({id:uid(),title:v,done:false});save('courses');render()});
 $('#quick').addEventListener('click',()=>view==='course'?openForm('task'):view==='diss'?(dPending=null,$('#dpdfin')?.click()):view==='media'?openForm('media'):view==='books'?(pendingPdf={},$('#pdfin').click()):openForm({courses:'course',tasks:'task',notes:'note',cards:'card',readings:'reading',timer:'log'}[view]||'task'));
+/* ================= LMS layer: completion rules, mastery, marking, progress, guided tutor, source notebook ================= */
+const PASS=70,DEEP=85;
+Object.assign(ICONS,{progress:'<path d="M3 20h18"/><path d="M6 16l4-5 3 3 5-7"/><circle cx="18" cy="7" r="1.6"/>'});
+const progMod=c=>c?PROGRAMME.modules.find(m=>m.code===c.code):null;
+const outcomesOf=c=>c?((c.outcomes&&c.outcomes.length)?c.outcomes:((progMod(c)||{}).outcomes||[])):[];
+function modOf(mid){if(!mid)return null;for(const c of S.courses){const m=c.modules.find(x=>x.id===mid);if(m)return{c,m}}return null}
+const gate=m=>({read:!!m.read,qa:!!m.qa,quiz:(+m.tq||0)>=PASS});
+function checkDone(m){if(!m||m.done)return false;const g=gate(m);if(g.read&&g.qa&&g.quiz){m.done=true;m.doneAt=today();save('courses');toast('All three steps done. '+topicName(m.title)+' is complete.');return true}return false}
+const normT=s=>String(s||'').toLowerCase().replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^a-z0-9]+/g,' ').trim();
+/* does a quote really appear in the source? exact after normalising, or 85% of its 3-word runs */
+function quoteIn(quote,src){const qn=normT(quote),sn=typeof src==='string'?normT(src):src;if(qn.length<12)return false;if(sn.includes(qn))return true;const w=qn.split(' ');if(w.length<4)return false;let hit=0,n=0;for(let i=0;i+3<=w.length;i++){n++;if(sn.includes(w.slice(i,i+3).join(' ')))hit++}return n&&hit/n>=0.85}
+
+/* completion dates, kept automatically so pace can be measured */
+const _render=render;render=function(){let ch=false;S.courses.forEach(c=>c.modules.forEach(m=>{if(m.done&&!m.doneAt){m.doneAt=today();ch=true}else if(!m.done&&m.doneAt){delete m.doneAt;ch=true}}));if(ch)try{localStorage.setItem('studyhub',JSON.stringify({...S,_sample:isSample}))}catch(e){}_render()};
+
+/* ---------- 1. completion rules on each lesson ---------- */
+function lessonGate(ls,m){const g=gate(m),d=ls.data||{},nq=(d.questions||[]).length,seen=(m.qs||[]).length,kids=S.lessons.filter(l=>l.parent===ls.id),L=R.LS;
+ const step=(ok,n,label,sub,btn)=>`<div class="gstep${ok?' ok':''}"><span class="gi">${ok?ico('check',16):n}</span><div class="sp"><b>${label}</b><br><span class="sm mut">${sub}</span></div>${ok?'':btn||''}</div>`;
+ const low=m.tq!=null&&+m.tq<PASS,high=+m.tq>=DEEP,hasC=kids.some(k=>k.kind==='catchup'),hasD=kids.some(k=>k.kind==='deeper');
+ return`<div class="card" style="margin-top:16px" id="gate"><div class="row"><h2 class="sp">Finish this week</h2>${m.done?`<span class="tag ok">${m.ft&&!g.quiz?'Fast-tracked':'Complete'}</span>`:''}</div>
+ <p class="sm mut" style="margin:4px 0 6px">A week is done when you have read the lesson, answered the check questions and scored ${PASS}% or more on the topic quiz.</p>
+ ${step(g.read,1,'Read the lesson','Read or listen all the way through',`<button class="b" data-act="gread">I've read it</button>`)}
+ ${step(g.qa,2,'Answer the check questions',nq?`Answer each one yourself, then tap Show answer · ${Math.min(seen,nq)} of ${nq} done`:'This lesson has no check questions',nq?`<button class="b" data-act="gqjump">Go to questions</button>`:`<button class="b" data-act="gqa">Mark done</button>`)}
+ ${step(g.quiz,3,'Pass the topic quiz',m.tq!=null?`Best score ${m.tq}% · pass mark ${PASS}%`:`8 questions on this lesson · pass mark ${PASS}%`,`<button class="b pri" data-act="tqgo" ${L.busy==='tq'?'disabled':''}>${L.busy==='tq'?'<span class="spin"></span> Writing quiz…':m.tq!=null?'Try again':'Take the quiz'}</button>`)}
+ ${g.quiz?`<div class="row" style="margin-top:8px"><button class="lnk" data-act="tqgo">${L.busy==='tq'?'Writing quiz…':'Retake the quiz'}</button></div>`:''}
+ ${low&&!hasC?`<div class="warn" style="margin-top:10px"><b>You scored ${m.tq}%.</b> Get a short catch-up lesson that re-teaches what you missed in a different way, then retake the quiz.<div class="row" style="margin-top:8px">${B2('xcatch',L.busy==='catchup','Write my catch-up lesson','pri',!Platform.hasAI())}</div></div>`:''}
+ ${high&&!hasD?`<div class="card" style="margin-top:10px;background:light-dark(#eef6ff,#14202e);border:1px solid var(--line)"><b>Strong result (${m.tq}%).</b><p class="sm" style="margin:4px 0 8px">Optional: a "go deeper" lesson on the critical debates and latest research for this topic.</p>${B2('xdeep',L.busy==='deeper','Write a go-deeper lesson','hl',!Platform.hasAI())}</div>`:''}
+ ${kids.length?`<div style="margin-top:10px">${kids.map(k=>`<button class="card clk rowcard" style="margin-top:8px" data-lsopen="${k.id}">${ico('lessons')}<span class="sp"><b>${esc(k.title)}</b><br><span class="sm mut">${k.kind==='catchup'?'Catch-up lesson':'Go-deeper lesson'} · ${fmt(k.date)}</span></span>${ico('chev',18)}</button>`).join('')}</div>`:''}
+ <div class="row" style="margin-top:10px">${m.done?`<button class="lnk" data-act="lsdone">Mark not done</button>`:`<button class="lnk" data-act="gskip">I already know this: mark done</button>`}</div></div>`}
+function parentLink(ls){const p=S.lessons.find(x=>x.id===ls.parent);return p?`<button class="card clk rowcard" style="margin-top:16px" data-lsopen="${p.id}">${ico('back',18)}<span class="sp"><b>Back to the main lesson</b><br><span class="sm mut">${esc(p.title)} · retake the topic quiz there</span></span></button>`:''}
+function lessonSrc(ls,max=30000){const d=ls.data||{};return(d.sections||[]).map((s,i)=>`[S${i}] ${s.heading}\n${String(s.body).slice(0,Math.floor(max/Math.max(1,(d.sections||[]).length)))}`).join('\n\n')}
+async function tqGen(ls){ls=ls||curLesson();const mm=ls&&modOf(ls.mid);if(!mm)return;const{c,m}=mm;if(!Platform.hasAI())return toast(AIOFF());const outs=outcomesOf(c);
+ R.LS.busy='tq';render();
+ try{const v=await aiJSON(`Write an 8-question topic quiz that tests whether a master's student has really understood THIS LESSON. Use 6 multiple-choice questions (plausible options, exactly one correct, testing understanding and application, not trivia) and 2 short written questions that ask the student to apply or evaluate. Every question must be answerable from the LESSON below. For each question give "sec": the number of the lesson section it comes from (the n in [Sn]) and "o": the number (0-based) of the learning outcome in OUTCOMES it best gives evidence for, or -1.
+OUTCOMES: ${outs.map((o,i)=>i+'. '+o).join(' | ')||'(none)'}
+Reply with only JSON: {"title":"short title","questions":[{"type":"mcq","topic":"2-4 word topic","q":"","options":["","","",""],"answer":0,"explain":"why, max 30 words","sec":0,"o":0},{"type":"short","topic":"","q":"","answer":"model answer, 50-90 words","sec":0,"o":0}]}
+LESSON: ${ls.title}
+${lessonSrc(ls)}`,'default');
+  if(!v||!v.questions||!v.questions.length)throw{};const ns=(ls.data.sections||[]).length;v.questions.forEach(x=>{x.sec=Number.isInteger(+x.sec)&&+x.sec>=0&&+x.sec<ns?+x.sec:null;x.o=Number.isInteger(+x.o)&&+x.o>=0&&+x.o<outs.length?+x.o:-1});
+  v.title='Topic quiz: '+ls.title;v.meta={kind:'topic',lid:ls.id,mid:m.id,cid:c.id};Object.assign(R.QZ,{quiz:v,ans:{},res:null,exp:{},sc:c.id});R.LS.busy='';go('quiz')}catch(e){R.LS.busy='';render();toast(aiErr(e))}}
+
+/* ---------- 2. catch-up and go-deeper lessons ---------- */
+async function extraLesson(kind,ls){ls=ls||curLesson();if(!ls||!Platform.hasAI())return toast(AIOFF());const mm=modOf(ls.mid),m=mm&&mm.m,c=mm&&mm.c;const L=R.LS;if(L.busy)return toast('Something is already being written');L.busy=kind;render();toast(kind==='catchup'?'Writing your catch-up lesson. About a minute.':'Researching and writing. About 2 minutes.');
+ const who='The student is a practising construction project manager in Jamaica (government school repair projects after Hurricane Melissa) studying a master\'s programme on their own.';
+ const style='Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
+ try{let lit=[],v;
+  if(kind==='catchup'){const miss=(m&&m.tqMiss||[]).slice(0,8);
+   v=await aiJSON(`You are a patient senior lecturer. ${who} They took the topic quiz on the LESSON below and missed the questions listed under MISSED. Write a focused catch-up lesson that re-teaches only the ideas behind those questions, in a different way from the original: plainer explanations first, then step-by-step worked examples (with figures where the topic uses numbers), an analogy from everyday Jamaican construction practice, and the common trap behind each wrong answer. Do not introduce (Author, Year) citations unless they appear in the LESSON. ${style}
+Reply with only JSON: {"time":"e.g. About 45 minutes","objectives":["3 objectives"],"overview":"80-120 words","sections":[{"heading":"","body":"350-550 words"}],"terms":[{"term":"","meaning":""}],"questions":[{"q":"","a":"model answer, 2-4 sentences"}]}
+Use 3-4 sections and 4 questions.
+MISSED:
+${miss.map((x,i)=>`${i+1}. ${x.q} | Correct answer: ${x.a}${x.sec?' | From section: '+x.sec:''}`).join('\n')||'(no details saved: cover the hardest ideas in the lesson)'}
+LESSON: ${ls.title}
+${lessonSrc(ls,26000)}`,'complex')}
+  else{lit=await topWorks(ls.title,'critical review');const litTxt=lit.length?'KEY LITERATURE (real works; cite only these, as (Surname, Year)):\n'+lit.map(w=>`${w.authors} (${w.year}) ${w.title}. ${w.venue}. Abstract: ${w.abstract}`).join('\n'):'No literature list is available: do not use (Author, Year) citations.';
+   v=await aiJSON(`You are a professor writing an advanced "go deeper" extension to a master's lesson the student has already mastered. ${who} Do not repeat the basics in the LESSON. Cover: the main critical debates and where leading researchers disagree, what the evidence does and does not support, limitations of the standard models, the research frontier, and what this means for a public-sector project manager. Never invent studies, statistics or quotations. ${style}
+${litTxt}
+Reply with only JSON: {"time":"e.g. About 2 hours","objectives":["3-4 objectives using evaluate, critique, synthesise"],"overview":"100-150 words","sections":[{"heading":"","body":"500-700 words"}],"debates":["3 open questions"],"questions":[{"q":"essay-style question","a":"what a strong answer would argue, 4-6 sentences"}]}
+Use 4 sections and 3 questions.
+LESSON: ${ls.title}
+${lessonSrc(ls,16000)}`,'complex')}
+  if(!v||!v.sections||!v.sections.length)throw{};
+  const data={depth:'extra',time:String(v.time||''),objectives:(v.objectives||[]).map(String),overview:String(v.overview||''),sections:v.sections.map(s=>({heading:String(s.heading||''),body:String(s.body||'')})),terms:v.terms||[],debates:(v.debates||[]).map(String),questions:v.questions||[],mistakes:[],books:[],research:lit.slice(0,8)};
+  await checkLesson(data,ls.title);
+  const nl={id:uid(),mid:'',parent:ls.id,kind,cid:ls.cid,ccode:ls.ccode||(c?c.code:''),cname:ls.cname||(c?c.name:''),title:(kind==='catchup'?'Catch-up: ':'Go deeper: ')+ls.title,date:today(),data,hl:[]};
+  S.lessons.push(nl);save('lessons');L.busy='';openLessonById(nl.id);toast(kind==='catchup'?'Catch-up lesson ready':'Go-deeper lesson ready')}
+ catch(e){L.busy='';render();toast(aiErr(e))}}
+
+/* ---------- 3. quiz runner with smart review and Explain ---------- */
+function quizRun(){const Q=R.QZ,z=Q.quiz,rs=Q.res,mt=z.meta,ls=mt&&mt.lid&&S.lessons.find(l=>l.id===mt.lid);Q.exp=Q.exp||{};
+ const mm=mt&&mt.mid&&modOf(mt.mid);
+ const adapt=rs&&mt&&mt.kind==='topic'?(rs.pct>=PASS?`<div class="card" style="margin-top:12px;border-left:6px solid var(--ok)"><b>Passed.</b> ${mm&&mm.m.done?'This week is now complete.':'Finish the other steps on the lesson page to complete the week.'}<div class="row" style="margin-top:8px"><button class="b" data-act="tqback">Back to the lesson</button>${rs.pct>=DEEP?B2('xdeepq',R.LS.busy==='deeper','Go deeper on this topic','hl',!Platform.hasAI()):''}</div></div>`
+  :`<div class="warn" style="margin-top:12px"><b>Not passed yet (${rs.pct}%, pass mark ${PASS}%).</b> Use Review and Explain on the questions below, or get a catch-up lesson on what you missed, then retake.<div class="row" style="margin-top:8px">${B2('xcatchq',R.LS.busy==='catchup','Write my catch-up lesson','pri',!Platform.hasAI())}<button class="b" data-act="tqback">Back to the lesson</button></div></div>`):'';
+ return`<div class="row"><h1>${esc(z.title||'Quiz')}</h1><span class="sp"></span><button class="b" data-act="qzquit">${rs?'Done':'Quit'}</button></div>
+ ${mt&&mt.kind==='nb'?`<p class="sm mut">Written only from: ${esc((mt.srcs||[]).join(', '))}. Each question was checked against a quote from your sources.</p>`:''}
+ ${rs?`<div class="card next" style="margin-top:12px"><div class="big">${rs.pct}%</div><span>${esc(rs.got)} of ${esc(rs.total)} marks${rs.weak.length?` · work on: ${esc(rs.weak.join(', '))}`:' · no weak spots'}</span></div>`:''}${adapt}
+ <form id="qzform">${z.questions.map((x,i)=>{const r=rs&&rs.items[i],ex=Q.exp[i],sec=ls&&x.sec!=null&&ls.data.sections[x.sec];return`<div class="card" style="margin-top:12px"><span class="sm mut">Question ${i+1} · ${esc(x.topic||'')} ${x.type==='short'?'· written answer':''}</span><h3 style="margin:6px 0 10px;font-size:18px">${esc(x.q)}</h3>
+ ${x.type==='mcq'?(x.options||[]).map((o,j)=>`<label class="chk" style="${r?(j==x.answer?'color:var(--ok);font-weight:600':Q.ans[i]==j?'color:var(--red)':''):''}"><input type="radio" name="a${i}" value="${j}" ${Q.ans[i]==j?'checked':''} ${rs?'disabled':''}><span>${esc(o)}</span></label>`).join(''):`<textarea name="a${i}" ${rs?'disabled':''} style="min-height:100px" placeholder="Write your answer">${esc(Q.ans[i]||'')}</textarea>`}
+ ${r?`<div class="${r.score>=1?'':'warn'}" style="margin-top:10px;font-size:14px${r.score>=1?';color:var(--ok)':''}"><b>${r.score>=1?'Correct':r.score>0?'Partly right':'Not quite'}.</b> ${esc(r.feedback||'')}${x.type==='short'?`<br><b>Model answer:</b> ${esc(x.answer)}`:` ${esc(x.explain||'')}`}</div>
+  ${x.page||x.quote?`<p class="sm mut" style="margin:8px 0 0">Source: ${esc(x.srcLabel||'')}${x.page?' p.'+esc(x.page):''}${x.quote?` · “${esc(x.quote)}”`:''}</p>`:''}
+  <div class="row" style="margin-top:8px">${r.score<1||ex?`<button type="button" class="b" data-act="qzexp" data-i="${i}" ${ex&&ex.busy?'disabled':''}>${ex&&ex.busy?'<span class="spin"></span> Explaining…':ex?'Explain again':'Explain'}</button>`:''}${sec?`<button type="button" class="b" data-act="qzrev" data-i="${i}">Review: ${esc(sec.heading.slice(0,48))}</button>`:''}</div>
+  ${ex&&ex.text?`<div class="card" style="margin-top:8px;background:light-dark(#f4f6ff,#191c30)"><div class="note-body sm">${esc(ex.text)}</div>${(ex.src||[]).length?`<p class="sm mut" style="margin:6px 0 0">Sources: ${ex.src.map((s,k)=>`[${k+1}] ${esc(s)}`).join(' · ')}</p>`:''}</div>`:''}`:''}</div>`}).join('')}
+ ${rs?'':`<div class="row" style="margin-top:14px"><span class="sp"></span><button class="b pri" ${Q.busy?'disabled':''}>${Q.busy?'<span class="spin"></span> Marking…':'Submit answers'}</button></div>`}</form>`}
+R.quiz=(orig=>function(){return R.QZ.quiz?quizRun():orig()})(R.quiz);
+const _qMark=quizMark;quizMark=async function(form){const z=R.QZ.quiz;await _qMark(form);const Q=R.QZ,rs=Q.res;if(!rs||!z||!z.meta)return;const mt=z.meta,last=S.quizzes[S.quizzes.length-1];if(last){last.kind=mt.kind;if(mt.mid)last.mid=mt.mid}
+ if(mt.kind==='topic'){const mm=modOf(mt.mid);if(mm){const{c,m}=mm,ls=S.lessons.find(l=>l.id===mt.lid);m.tq=Math.max(+m.tq||0,rs.pct);m.tqLast=rs.pct;
+  m.tqMiss=z.questions.map((x,i)=>[x,i]).filter(([,i])=>rs.items[i].score<1).map(([x])=>({q:x.q,a:x.type==='mcq'?(x.options||[])[x.answer]:x.answer,sec:ls&&x.sec!=null&&ls.data.sections[x.sec]?ls.data.sections[x.sec].heading:''}));
+  z.questions.forEach((x,i)=>{if(x.o>=0)S.mastery.push({id:uid(),cid:c.id,oi:x.o,score:rs.items[i].score,src:'Topic quiz · '+(ls?ls.title:''),date:today()})});save('courses','mastery');checkDone(m);render()}}};
+async function explainQ(i){const Q=R.QZ,z=Q.quiz,x=z.questions[i],mt=z.meta||{},r=Q.res&&Q.res.items[i];Q.exp=Q.exp||{};Q.exp[i]={busy:true};render();
+ const right=x.type==='mcq'?(x.options||[])[x.answer]:x.answer,theirs=x.type==='mcq'?(Q.ans[i]!=null?(x.options||[])[Q.ans[i]]:'(no answer)'):(Q.ans[i]||'(blank)');
+ let src=[];const ls=mt.lid&&S.lessons.find(l=>l.id===mt.lid);
+ if(ls&&x.sec!=null&&ls.data.sections[x.sec]){const s=ls.data.sections[x.sec];src=[{label:'Lesson: '+s.heading,text:s.body.slice(0,6000)}]}
+ else if(mt.kind==='nb'&&x.ctx){src=[{label:x.srcLabel+(x.page?' p.'+x.page:''),text:x.ctx}]}
+ else src=retrieve(x.q+' '+right,Q.sc||'all',5).map(h=>({label:h.label,text:h.text}));
+ try{const t=await Platform.ai(`You are a master's-level tutor. The student answered a quiz question${r&&r.score>=1?' correctly':' wrongly or only partly'}. In 90-160 words: explain why the correct answer is right${r&&r.score>=1?'':', then exactly why the student\'s answer falls short (name the misconception)'}, and finish with one sentence on how to remember it. Base the explanation on the SOURCES and cite them like [1]. If the sources do not cover it, say "Your study material doesn't cover this directly." and then explain briefly, labelled "From general knowledge:". Never invent references. Plain text, no markdown symbols.
+QUESTION: ${x.q}
+CORRECT ANSWER: ${right}
+STUDENT'S ANSWER: ${theirs}
+SOURCES:
+${src.map((s,k)=>`[${k+1}] ${s.label}: ${s.text}`).join('\n')||'(none)'}`,{tier:'default'});Q.exp[i]={text:String(t).trim(),src:src.map(s=>s.label)}}catch(e){Q.exp[i]=null;toast(aiErr(e))}
+ if(view==='quiz')render()}
+
+/* Explain on flashcards */
+R.cards=(orig=>function(){let h=orig();const rv=R.rev;if(!rv||!rv.show)return h;const c=S.cards.find(x=>x.id===rv.q[0]);if(!c)return h;const ex=rv.exp&&rv.exp.id===c.id?rv.exp:null;
+ const blk=`<div style="margin-top:12px">${ex&&ex.text?`<div class="card" style="background:light-dark(#f4f6ff,#191c30)"><div class="note-body sm">${esc(ex.text)}</div>${(ex.src||[]).length?`<p class="sm mut" style="margin:6px 0 0">Sources: ${ex.src.map((s,k)=>`[${k+1}] ${esc(s)}`).join(' · ')}</p>`:''}</div>`:`<button class="b" data-act="fcexp" ${ex&&ex.busy?'disabled':''} ${Platform.hasAI()?'':'disabled'}>${ex&&ex.busy?'<span class="spin"></span> Explaining…':'Explain this'}</button>`}</div>`;
+ return h.replace('<div class="row" style="margin-top:16px"><button class="b dng sp" data-act="again">',blk+'<div class="row" style="margin-top:16px"><button class="b dng sp" data-act="again">')})(R.cards);
+async function explainCard(){const rv=R.rev,c=rv&&S.cards.find(x=>x.id===rv.q[0]);if(!c)return;rv.exp={id:c.id,busy:true};render();
+ const src=retrieve(c.q+' '+c.a,c.cid||'all',5);
+ try{const t=await Platform.ai(`You are a master's-level tutor. Explain this flashcard answer in 90-150 words so it is understood, not just memorised: what it means, why it matters in construction project management, and a quick example. Base it on the SOURCES and cite them like [1]. If they don't cover it, say "Your study material doesn't cover this directly." and explain briefly, labelled "From general knowledge:". Never invent references. Plain text.
+CARD: ${c.q}
+ANSWER: ${c.a}
+SOURCES:
+${src.map((s,k)=>`[${k+1}] ${s.label}: ${s.text}`).join('\n')||'(none)'}`,{tier:'default'});rv.exp={id:c.id,text:String(t).trim(),src:src.map(s=>s.label)}}catch(e){rv.exp=null;toast(aiErr(e))}if(view==='cards')render()}
+
+/* ---------- 4. learning outcomes mastery ---------- */
+function mLevel(cid,oi){const ev=S.mastery.filter(x=>x.cid===cid&&x.oi===oi).slice(-6);if(!ev.length)return null;return{v:ev.reduce((a,x)=>a+ +x.score,0)/ev.length,n:S.mastery.filter(x=>x.cid===cid&&x.oi===oi).length}}
+const mWord=l=>!l?['Not yet assessed','var(--line)','']:l.v>=.8?['Mastered','var(--ok)','ok']:l.v>=.5?['Developing','var(--hl)','due']:['Not yet','var(--red)','late'];
+function masteryCard(c,compact){const outs=outcomesOf(c);
+ if(!outs.length)return compact?'':`<div class="card" style="margin-top:12px"><h2>Learning outcomes</h2><p class="sm mut">Add this course's learning outcomes, one per line. Topic quizzes and marked assignments then show how close you are to mastering each one.</p><form id="outform" data-c="${c.id}"><textarea name="o" placeholder="e.g. Apply earned value management to a live project"></textarea><div class="row" style="margin-top:8px"><button class="b pri">Save outcomes</button></div></form></div>`;
+ const lv=outs.map((o,i)=>mLevel(c.id,i)),ms=lv.filter(l=>l&&l.v>=.8).length;
+ return`<div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">${compact?esc(c.code)+' outcomes':'Learning outcomes'}</h2><span class="sm mut">${ms} of ${outs.length} mastered</span></div>${compact?'':'<p class="sm mut" style="margin:4px 0 0">From your topic quizzes and marked assignments (latest 6 results for each outcome).</p>'}
+ ${outs.map((o,i)=>{const l=lv[i],[w,col,cls]=mWord(l);return`<div style="margin-top:12px"><div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:8px"><span class="sp sm">${esc(o)}</span><span class="tag ${cls}" style="flex:none">${w}</span></div><div class="bar"><i style="width:${l?Math.round(l.v*100):0}%;background:${col}"></i></div>${l&&!compact?`<span class="sm mut">${Math.round(l.v*100)}% · ${l.n} result${l.n>1?'s':''}</span>`:''}</div>`}).join('')}</div>`}
+R.course=(orig=>function(){const h=orig(),c=S.courses.find(x=>x.id===R.CO.id);if(!c)return h;return h.replace('<div class="card" style="margin-top:12px"><h2>Topics</h2>',masteryCard(c)+'<div class="card" style="margin-top:12px"><h2>Topics</h2>')})(R.course);
+
+/* ---------- 5. submit an assignment and have it marked against a rubric ---------- */
+R.MK={tid:'',busy:'',text:'',fname:'',open:''};
+const briefOf=t=>{if(t.brief)return t.brief;const pm=progMod(C(t.cid));return pm&&pm.task[0]===t.title?pm.task[1]:''};
+const bandOf=p=>{const b=SET().bounds.slice().sort((a,b)=>b[1]-a[1]).find(([,v])=>p>=v);return b?b[0]:'Fail'};
+R.mark=function(){const M=R.MK,ts=S.tasks.filter(t=>+t.weight>0||t.brief).sort((a,b)=>(['Graded'].includes(a.status)-['Graded'].includes(b.status))||(a.due||'9').localeCompare(b.due||'9'));if(!M.tid||!S.tasks.some(t=>t.id===M.tid))M.tid=(ts.find(t=>!/quiz/i.test(t.title))||ts[0]||{}).id||'';const t=S.tasks.find(x=>x.id===M.tid);
+ if(!t)return`<h1>Submit &amp; mark</h1><div class="card empty" style="margin-top:12px">Add an assignment first.</div>`;
+ const br=briefOf(t),rb=t.rubric,subs=S.subs.filter(s=>s.tid===t.id).sort((a,b)=>b.ver-a.ver),op=subs.find(s=>s.id===M.open)||subs[0],w=wc(M.text);
+ return`<h1>Submit &amp; mark</h1><p class="sm mut">Hand in your work and get it marked against a master's rubric, with comments on your text. The grade goes into your gradebook; revise and resubmit as often as you like, and every version is kept.</p>${aiOff()}
+ <div class="card" style="margin-top:12px"><label for="mk_t">Assignment</label><select id="mk_t">${ts.map(x=>`<option value="${x.id}" ${x.id===t.id?'selected':''}>${esc(C(x.cid).code)} · ${esc(x.title)}</option>`).join('')}</select>
+ <label for="mk_b">Brief</label><textarea id="mk_b" placeholder="Paste the assignment brief or question">${esc(br)}</textarea>
+ <div class="row" style="margin-top:10px"><h3 class="sp">Marking rubric</h3>${B2('mkrub',M.busy==='rub',rb?'Rebuild rubric':'Create marking rubric',rb?'':'pri',!Platform.hasAI())}</div>
+ ${rb?`<div style="overflow-x:auto"><table class="rub"><thead><tr><th>Criterion</th><th>Weight</th><th>${esc(SET().bounds[0][0])} (${SET().bounds[0][1]}%+)</th><th>Pass</th></tr></thead><tbody>${rb.criteria.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.weight)}%</td><td class="sm">${esc(r.distinction)}</td><td class="sm">${esc(r.pass)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="sm mut" style="margin:4px 0 0">${br?'Create the rubric once; every version you submit is marked against it.':'Add the brief first.'}</p>`}</div>
+ <div class="card" style="margin-top:12px"><h2>${subs.length?'Submit a new version':'Submit your work'}</h2><div class="row"><button class="b" data-act="mkfile">Upload Word, PDF or text file</button>${M.fname?`<span class="sm mut">${esc(M.fname)}</span>`:''}</div><input type="file" id="mkin" accept=".docx,.pdf,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+ <label for="mk_x">Or paste your text</label><textarea id="mk_x" style="min-height:180px" placeholder="Paste your full assignment here">${esc(M.text)}</textarea>
+ <div class="row" style="margin-top:10px"><span class="sm mut sp" id="mkwc">${w} words</span>${B2('mkgo',M.busy==='mark',`Submit version ${subs.length+1} for marking`,'pri',!Platform.hasAI())}</div>
+ <p class="sm mut" style="margin:8px 0 0">AI marking is an estimate to guide your revision, not an official grade. It checks your work against the brief and rubric; it does not check whether your sources exist, so use Citations for that.</p></div>
+ ${subs.length?`<div class="card" style="margin-top:12px"><h2>Versions</h2><div class="seg" style="margin-top:6px">${subs.map(s=>`<button data-act="mkopen" data-id="${s.id}" aria-pressed="${op&&op.id===s.id}">v${s.ver} · ${s.res?s.res.overall+'%':'—'}</button>`).join('')}</div>${op&&op.res?subResult(op,subs):''}</div>`:''}`};
+function subResult(s,subs){const r=s.res,prev=subs.find(x=>x.ver===s.ver-1&&x.res),dl=prev?r.overall-prev.res.overall:null;
+ return`<div class="card next" style="margin-top:12px"><div class="row"><div class="sp"><span class="sm" style="opacity:.85">Version ${s.ver} · ${fmt(s.date)} · ${s.words} words</span><div class="big">${r.overall}%</div><span>${esc(r.band)}${dl!=null?` · ${dl>=0?'+':''}${dl} on version ${prev.ver}`:''}</span></div></div></div>
+ <p style="margin-top:12px">${esc(r.summary)}</p>${r.progress?`<p class="sm"><b>Since the last version:</b> ${esc(r.progress)}</p>`:''}
+ <h3>By criterion</h3>${r.criteria.map(c=>`<div style="margin-top:10px"><div class="row sm"><b class="sp">${esc(c.name)}${c.weight?` (${esc(c.weight)}%)`:''}</b><span>${esc(c.score)}%</span></div><div class="bar"><i style="width:${+c.score||0}%;background:${+c.score>=70?'var(--ok)':+c.score>=50?'var(--hl)':'var(--red)'}"></i></div><p class="sm mut" style="margin:4px 0 0">${esc(c.comment)}</p></div>`).join('')}
+ ${(r.strengths||[]).length?`<h3>Strengths</h3>${list(r.strengths)}`:''}${(r.improve||[]).length?`<h3>To improve</h3>${list(r.improve)}`:''}${r.next?`<p class="warn"><b>Most important fix:</b> ${esc(r.next)}</p>`:''}
+ ${(r.comments||[]).length?`<h3>Comments on your text</h3>${r.comments.map(c=>`<div class="res"><span style="background:#ffe27a;color:#1d1a00;padding:2px 6px;border-radius:5px">“${esc(c.quote)}”</span><p class="sm" style="margin:6px 0 0">${esc(c.comment)}</p></div>`).join('')}`:''}
+ ${(r.outcomes||[]).length?`<h3>Learning outcomes shown</h3>${r.outcomes.map(o=>`<p class="sm" style="margin:6px 0"><span class="tag ${o.score>=.8?'ok':o.score>=.5?'due':'late'}">${Math.round(o.score*100)}%</span> ${esc(o.text)}${o.why?` · <span class="mut">${esc(o.why)}</span>`:''}</p>`).join('')}`:''}
+ <div class="row" style="margin-top:12px"><button class="b" data-act="mkcopy" data-id="${s.id}">Copy feedback</button><button class="b" data-act="mkload" data-id="${s.id}">Revise this version</button></div>`}
+async function makeRubric(t){const br=briefOf(t),outs=outcomesOf(C(t.cid)),bd=SET().bounds;
+ const v=await aiJSON(`You are a UK master's programme leader in construction project management. Write the marking rubric for this assignment, with 4-6 criteria whose weights add up to 100, covering the brief's tasks, critical analysis, use of literature, application to professional practice, structure and referencing. For each criterion describe what work looks like at each band: ${bd.map(b=>b[0]+' '+b[1]+'%+').join(', ')}, and Fail below ${bd[bd.length-1][1]}%.
+ASSIGNMENT: ${t.title}
+BRIEF: ${br}
+MODULE LEARNING OUTCOMES: ${outs.join(' | ')||'(not given)'}
+Reply with only JSON: {"criteria":[{"name":"","weight":20,"distinction":"","merit":"","pass":"","fail":""}]}`,'default');
+ if(!v||!Array.isArray(v.criteria)||!v.criteria.length)throw{};let tot=v.criteria.reduce((a,c)=>a+(+c.weight||0),0)||1;
+ t.rubric={criteria:v.criteria.map(c=>({name:String(c.name||''),weight:Math.round((+c.weight||0)/tot*100),distinction:String(c.distinction||''),merit:String(c.merit||''),pass:String(c.pass||''),fail:String(c.fail||'')})),date:today()};save('tasks')}
+async function markSub(){const M=R.MK,t=S.tasks.find(x=>x.id===M.tid);const el=$('#mk_x');if(el)M.text=el.value;const text=String(M.text||'').trim();
+ if(!t)return;if(!briefOf(t))return toast('Add the brief first');if(wc(text)<150)return toast('Add your full assignment first (at least 150 words)');if(!Platform.hasAI())return toast(AIOFF());
+ M.busy='mark';render();try{if(!t.rubric)await makeRubric(t);
+  const subs=S.subs.filter(s=>s.tid===t.id).sort((a,b)=>b.ver-a.ver),prev=subs[0],outs=outcomesOf(C(t.cid)),bd=SET().bounds;
+  const v=await aiJSON(`You are an experienced, fair but demanding UK master's examiner in construction project management. Mark this submission against the RUBRIC and BRIEF. Calibrate like a real examiner: competent, descriptive work usually sits around 55-64; 70+ needs genuinely critical, well-evidenced, well-applied work; do not inflate. Grade bands: ${bd.map(b=>b[0]+' '+b[1]+'%+').join(', ')}, Fail below ${bd[bd.length-1][1]}%. Check whether every part of the brief is answered, the quality of argument and critical analysis, how well literature is used and referenced (flag incomplete or inconsistent referencing, but do not claim a source is fake), application to real practice, structure and clarity, and word count against the brief.
+For "comments", pick 4-8 specific passages: each "quote" must be copied exactly, word for word, from the SUBMISSION (8-25 words) with a specific comment on it.
+For "outcomes", score 0-1 how well the work evidences each learning outcome (0-based "i").${prev&&prev.res?`
+This is version ${prev.ver+1}. The previous version scored ${prev.res.overall}% and was told: ${(prev.res.improve||[]).join(' | ')}. In "progress" say honestly what improved and what did not.`:''}
+Reply with only JSON: {"criteria":[{"name":"exact criterion name","score":0,"comment":"2-3 sentences, specific"}],"summary":"3-4 sentences","strengths":["3-4"],"improve":["4-6 specific, actionable"],"next":"the single most important fix","comments":[{"quote":"","comment":""}],"outcomes":[{"i":0,"score":0.5,"why":"one line"}],"progress":""}
+ASSIGNMENT: ${t.title}
+BRIEF: ${briefOf(t)}
+RUBRIC: ${JSON.stringify(t.rubric.criteria)}
+LEARNING OUTCOMES: ${outs.map((o,i)=>i+'. '+o).join(' | ')||'(none)'}
+SUBMISSION (${wc(text)} words):
+${text.slice(0,60000)}`,'complex');
+  if(!v||!Array.isArray(v.criteria)||!v.criteria.length)throw{};
+  const crit=t.rubric.criteria.map(rc=>{const m=v.criteria.find(x=>normT(x.name)===normT(rc.name))||v.criteria[t.rubric.criteria.indexOf(rc)]||{};return{name:rc.name,weight:rc.weight,score:Math.max(0,Math.min(100,Math.round(+m.score||0))),comment:String(m.comment||'')}});
+  const overall=Math.round(crit.reduce((a,c)=>a+c.score*c.weight,0)/(crit.reduce((a,c)=>a+c.weight,0)||1));const st=normT(text);
+  const comments=(v.comments||[]).filter(c=>c&&quoteIn(c.quote,st)).map(c=>({quote:String(c.quote),comment:String(c.comment||'')}));
+  const oc=(v.outcomes||[]).filter(o=>outs[+o.i]!=null).map(o=>({i:+o.i,text:outs[+o.i],score:Math.max(0,Math.min(1,+o.score||0)),why:String(o.why||'')}));
+  const s={id:uid(),tid:t.id,cid:t.cid,ver:(prev?prev.ver:0)+1,date:today(),words:wc(text),text:text.slice(0,80000),res:{overall,band:bandOf(overall),criteria:crit,summary:String(v.summary||''),strengths:(v.strengths||[]).map(String),improve:(v.improve||[]).map(String),next:String(v.next||''),comments,outcomes:oc,progress:prev?String(v.progress||''):''}};
+  S.subs.push(s);t.grade=overall;t.status='Graded';oc.forEach(o=>S.mastery.push({id:uid(),cid:t.cid,oi:o.i,score:o.score,src:'Assignment v'+s.ver+' · '+t.title,date:today()}));
+  save('subs','tasks','mastery');M.open=s.id;M.text='';M.fname='';toast('Marked: '+overall+'% · added to your grades')}catch(e){toast(aiErr(e))}M.busy='';render()}
+async function readDoc(f){const n=f.name.toLowerCase(),buf=await f.arrayBuffer();
+ if(n.endsWith('.pdf'))return pdfText(new Uint8Array(buf));
+ if(n.endsWith('.docx')){if(!window.mammoth)await loadJS('https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js');return(await window.mammoth.extractRawText({arrayBuffer:buf})).value}
+ return new TextDecoder().decode(buf)}
+
+/* ---------- 6. progress, pace and nudges ---------- */
+function courseStart(c){if(!progMod(c))return null;if(c.start)return c.start;const mt=S.tasks.filter(x=>x.cid===c.id&&+x.weight>=70&&x.due)[0];return mt?addDays(mt.due,-(c.modules.length*7-2)):null}
+function paceInfo(){const t=today();let total=0,done=0,exp=0,doneP=0,end='';
+ S.courses.forEach(c=>{total+=c.modules.length;done+=c.modules.filter(m=>m.done).length;const st=courseStart(c);if(!st)return;c.modules.forEach((m,i)=>{if(addDays(st,(i+1)*7)<=t)exp++;if(m.done)doneP++});const e=addDays(st,c.modules.length*7-2);if(e>end)end=e});
+ const recent=S.courses.reduce((a,c)=>a+c.modules.filter(m=>m.done&&m.doneAt&&diff(t,m.doneAt)<=28).length,0),rate=recent/4,rem=total-done;
+ return{total,done,exp,doneP,behind:Math.max(0,exp-doneP),ahead:Math.max(0,doneP-exp),rate,rem,end,proj:rem&&rate?addDays(t,Math.ceil(rem/rate*7)):rem?'':t,weeksLeft:end?Math.max(1,Math.ceil(diff(end,t)/7)):0}}
+function nudges(){const out=[],t=today(),p=paceInfo();
+ if(p.behind>=2)out.push(['late',`You're ${p.behind} topics behind your programme dates.`,'progress','See catch-up plan']);
+ const last=S.sessions.map(s=>s.date).sort().pop(),gap=last?diff(t,last):null;if(gap!=null&&gap>=3)out.push(['due',`No study logged for ${gap} days.`,'timer','Start a session']);
+ S.courses.forEach(c=>c.modules.forEach(m=>{if(m.tq!=null&&+m.tq<PASS&&!m.done){const ls=lessonOf(m.id);if(ls&&!S.lessons.some(l=>l.parent===ls.id&&l.kind==='catchup'))out.push(['due',`Topic quiz not passed yet: ${topicName(m.title)} (${m.tq}%).`,'study:'+c.id+'|'+m.id,'Open lesson'])}}));
+ const dc=dueCards().length;if(dc>=15)out.push(['due',`${dc} flashcards are waiting for review.`,'cards','Review now']);
+ openTasks().filter(x=>x.due&&+x.weight>=50&&diff(x.due,t)>=0&&diff(x.due,t)<=10&&!S.subs.some(s=>s.tid===x.id)).forEach(x=>out.push(['due',`${x.title.slice(0,60)} is due ${fmt(x.due)} and hasn't been marked yet.`,'mark:'+x.id,'Submit for marking']));
+ return out.slice(0,5)}
+const nudgeBtn=([,,a,l])=>a.startsWith('study:')?`<button class="b" data-study="${a.slice(6)}">${l}</button>`:a.startsWith('mark:')?`<button class="b" data-act="mkgo2" data-id="${a.slice(5)}">${l}</button>`:`<button class="b" data-v="${a}">${l}</button>`;
+function nudgeCard(){const n=nudges();if(!n.length)return'';return`<div class="card" style="margin-bottom:14px;border-left:6px solid var(--hl)"><div class="row"><h2 class="sp">Keep on track</h2><button class="lnk" data-v="progress">Progress ${ico('chev',16)}</button></div>${n.slice(0,3).map(x=>`<div class="row" style="margin-top:10px;flex-wrap:nowrap;gap:10px"><span class="sp sm">${esc(x[1])}</span>${nudgeBtn(x)}</div>`).join('')}</div>`}
+R.home=(orig=>function(){const h=orig(),n=nudgeCard();return n?h.replace('<div class="statrow">',n+'<div class="statrow">'):h})(R.home);
+setTimeout(()=>{try{if(!Platform.canNotify||!SET().notify||localStorage.getItem('sh_nudged')===today())return;const n=nudges();if(n.length){Platform.notify('Study Hub',n[0][1]);localStorage.setItem('sh_nudged',today())}}catch(e){}},5000);
+function shiftProgramme(w){const n=w*7;S.courses.forEach(c=>{const st=courseStart(c);if(!st)return;const ns=addDays(st,n);c.start=ns;
+ S.tasks.filter(x=>x.cid===c.id&&x.due&&!['Submitted','Graded'].includes(x.status)).forEach(x=>x.due=addDays(x.due,n));
+ c.modules.forEach((m,i)=>{if(/^Week \d+ · /.test(m.title))m.title=m.title.replace(/^(Week \d+ · )[^—]+?( — )/,'$1'+fmt(addDays(ns,i*7)).replace(/^\w+, /,'')+'$2')})});save('courses','tasks');toast('Remaining dates moved back '+w+' week'+(w>1?'s':''))}
+R.progress=function(){const t=today(),p=paceInfo();
+ const wks=[...Array(8)].map((_,i)=>{const e=addDays(t,-7*(7-i)),s=addDays(e,-6);return{lab:fmt(s).replace(/^\w+,? /,''),h:S.sessions.filter(x=>x.date>=s&&x.date<=e).reduce((a,x)=>a+ +x.min,0)/60}}),mx=Math.max(1,...wks.map(w=>w.h));
+ const qz=S.quizzes.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(-12);
+ const tq=S.courses.flatMap(c=>c.modules.filter(m=>m.tq!=null).map(m=>({c,m})));
+ const per=p.behind&&p.weeksLeft?Math.ceil((p.rem)/p.weeksLeft*10)/10:0;
+ const mCourses=S.courses.filter(c=>outcomesOf(c).length&&S.mastery.some(x=>x.cid===c.id));
+ return`<h1>Progress</h1><p class="sm mut">How you're pacing against the programme, how your scores are moving and which learning outcomes you've mastered.</p>
+ ${nudges().length?nudgeCard():''}
+ <div class="statrow"><div class="st"><b>${p.done}/${p.total}</b><span>topics done</span></div><div class="st"><b>${p.rate?p.rate.toFixed(1):'0'}</b><span>topics a week (last 4 weeks)</span></div><div class="st"><b>${p.behind?'−'+p.behind:p.ahead?'+'+p.ahead:'0'}</b><span>${p.behind?'topics behind':p.ahead?'topics ahead':'on schedule'}</span></div><div class="st"><b>${p.proj?fmt(p.proj).replace(/^\w+,? /,''):'—'}</b><span>projected finish</span></div></div>
+ <div class="card" style="margin-top:16px"><h2>Pace</h2>${p.end?`<p class="sm">Programme dates finish on <b>${fmt(p.end)}</b>. ${p.proj?`At your recent pace you would finish around <b>${fmt(p.proj)}</b>.`:'Complete a few topics to get a projected finish date.'}</p>`:'<p class="sm mut">Load the MSc programme in Learn to track pace against its dates.</p>'}
+ ${p.behind>=1?`<div class="warn" style="margin-top:8px"><b>Catch-up plan.</b> You have ${p.rem} topics left and ${p.weeksLeft} weeks of programme time. To finish on schedule, complete about <b>${per} topics a week</b> (your plan assumes 1). ${per>2?'That is a lot; moving your dates back is more realistic.':'Doubling up on the shorter topics and review weeks usually closes the gap.'}<div class="row" style="margin-top:10px"><button class="b pri" data-v="planner">Build a week plan</button><button class="b" data-act="pshift" data-w="${Math.min(8,Math.max(1,Math.ceil(p.behind)))}">Move remaining dates back ${Math.min(8,Math.max(1,Math.ceil(p.behind)))} week${Math.ceil(p.behind)>1?'s':''}</button></div></div>`:p.end?'<p class="sm" style="color:var(--ok)">You are on schedule.</p>':''}</div>
+ <div class="grid" style="margin-top:12px"><div class="card"><h2>Study hours, last 8 weeks</h2><div class="hbars">${wks.map(w=>`<div><em><i style="height:${Math.round(w.h/mx*100)}%"></i></em><b>${w.h?w.h.toFixed(1):''}</b><span>${esc(w.lab)}</span></div>`).join('')}</div></div>
+ <div class="card"><h2>Quiz scores</h2>${qz.length?`<div class="hbars">${qz.map(z=>`<div title="${esc(z.title)}"><em><i style="height:${Math.max(3,z.score)}%;background:${z.score>=PASS?'var(--ok)':z.score>=50?'var(--hl)':'var(--red)'}"></i></em><b>${z.score}</b><span>${esc(fmt(z.date).replace(/^\w+,? /,''))}</span></div>`).join('')}</div><p class="sm mut" style="margin:6px 0 0">Average of the last ${qz.length}: ${Math.round(qz.reduce((a,z)=>a+z.score,0)/qz.length)}%</p>`:'<p class="empty">Take a topic quiz to see your trend.</p>'}</div></div>
+ ${tq.length?`<div class="card" style="margin-top:12px"><h2>Topic quizzes</h2><ul class="list">${tq.map(({c,m})=>`<li class="clk" data-study="${c.id}|${m.id}"><span class="dot" style="background:${esc(c.color)}"></span><span class="sp sm"><b>${esc(topicName(m.title))}</b><br><span class="mut">${esc(c.code)}${m.ft?' · fast-tracked':''}</span></span><span class="tag ${+m.tq>=PASS?'ok':'late'}">${m.tq}%</span></li>`).join('')}</ul></div>`:''}
+ ${mCourses.length?`<h2 style="margin-top:18px">Learning outcomes</h2>${mCourses.map(c=>masteryCard(c,true)).join('')}`:'<div class="card" style="margin-top:12px"><h2>Learning outcomes</h2><p class="sm mut">Pass topic quizzes and submit assignments for marking to see your mastery of each module\'s outcomes here.</p></div>'}`};
+
+/* ---------- 7. guided ("teach me") tutor ---------- */
+R.tutor=(orig=>function(){const T=R.TU,g=T.guided,ls=g&&S.lessons.find(l=>l.id===g.lid);if(!ls)return orig();
+ return`<div class="row"><h1>Teach me</h1><span class="sp"></span><button class="b" data-act="tuguideoff">End</button></div><div class="card next" style="margin-top:10px"><span class="sm" style="opacity:.85">Guided lesson</span><h2 style="color:#fff;margin-top:2px">${esc(ls.title)}</h2><p class="sm" style="margin:6px 0 0">Your tutor works through it step by step and asks you questions. Answer in your own words; it won't just hand you the answers.</p></div>`+orig().replace(/^<div class="row"><h1>AI tutor<\/h1>[\s\S]*?<\/div><\/div>\s*<p class="mut sm">[\s\S]*?<\/p>/,'').replace('Ask your tutor…','Your answer or question…')})(R.tutor);
+const _tAsk=tutorAsk;tutorAsk=async function(qs){const T=R.TU,g=T.guided,ls=g&&S.lessons.find(l=>l.id===g.lid);if(!ls)return _tAsk(qs);if(!qs)return;if(!Platform.hasAI())return toast(AIOFF());
+ const first=!T.msgs.length;T.msgs.push({role:'user',text:qs});const am={role:'ai',text:'',src:[{label:'Lesson: '+ls.title,go:'lessons'}]};T.msgs.push(am);T.busy=true;render();window.scrollTo(0,document.body.scrollHeight);
+ const hist=T.msgs.slice(-14,-2).map(m=>(m.role==='user'?'Student: ':'Tutor: ')+m.text.slice(0,1500)).join('\n');
+ const p=`You are a Socratic master's-level tutor running a guided lesson (like Google's Guided Learning). The student is a practising construction project manager in Jamaica. Teach the LESSON below step by step.
+Rules:
+- ${first?'Start by giving a short study path of 4-6 numbered steps for this lesson, then begin step 1.':'Continue from where the conversation is.'}
+- Each turn: at most 150 words. Explain one idea briefly, or set one short applied problem (use Jamaican school repair situations where they fit), then end with exactly ONE question for the student.
+- When the student answers: first assess it honestly (what is right, what is missing or wrong), correct any misconception, then move on only when they have got it.
+- If they are stuck or ask for help, give a hint first; give the full answer only after a second attempt.
+- Keep track of where you are, e.g. "Step 2 of 5". When all steps are done, give a 3-line summary of what they've shown they understand and suggest they take the topic quiz.
+- Base everything on the LESSON; if you go beyond it, say "Beyond the lesson:". Never invent references or statistics.
+- Plain text, short paragraphs, no markdown symbols.
+LESSON: ${ls.title}
+${lessonSrc(ls,24000)}
+${hist?'CONVERSATION SO FAR:\n'+hist:''}
+STUDENT: ${qs}`;
+ try{am.text=await Platform.ai(p,{tier:'default',onText:t=>{am.text=t;const el=$('#tu'+(T.msgs.length-1));if(el)el.textContent=t}})}catch(e){am.text=aiErr(e)}T.busy=false;render()};
+
+/* ---------- 8. study notebook: learn only from your own sources ---------- */
+R.NB={sel:{},rng:{},cid:'',busy:'',msg:'',open:'',ask:null};const NBTXT={};
+async function pdfPages(bytes,from,to){const lib=await loadPdf();const doc=await lib.getDocument({data:bytes}).promise;const a=Math.max(1,from||1),b=Math.min(doc.numPages,to||doc.numPages);let out='';
+ for(let i=a;i<=b;i++){const c=await(await doc.getPage(i)).getTextContent();out+=`\n[p.${i}] `+c.items.map(x=>x.str).join(' ');if(out.length>160000)break}return{text:out.replace(/[ \t]+/g,' '),pages:doc.numPages,last:Math.min(b,i_last(out))}}
+const i_last=s=>{const m=[...s.matchAll(/\[p\.(\d+)\]/g)];return m.length?+m[m.length-1][1]:0};
+function nbItems(){return[...S.library.filter(b=>b.asset).map(b=>({k:'b:'+b.id,t:b.title,s:'PDF'+(b.authors?' · '+b.authors:''),pdf:1})),...S.lessons.filter(l=>!l.old).map(l=>({k:'l:'+l.id,t:l.title,s:'Lesson'})),...S.notes.map(n=>({k:'n:'+n.id,t:n.title,s:'Note'})),...S.papers.filter(p=>p.asset||p.text).map(p=>({k:'p:'+p.id,t:p.title,s:'Paper'}))]}
+async function nbSources(max=90000){const N=R.NB,ks=Object.keys(N.sel).filter(k=>N.sel[k]),out=[];if(!ks.length)throw{code:'nosel'};const per=Math.floor(max/ks.length);
+ for(const k of ks){const id=k.slice(2),rg=String(N.rng[k]||'').match(/(\d+)\s*[-–to]+\s*(\d+)/),ck=k+'|'+(rg?rg[1]+'-'+rg[2]:'');let text='',label='',note='';
+  if(k[0]==='b'){const b=S.library.find(x=>x.id===id);if(!b)continue;label=b.title;if(!NBTXT[ck]){N.msg='Reading '+b.title.slice(0,40)+'…';render();NBTXT[ck]=await pdfPages(await Platform.fileBytes(b.asset),rg?+rg[1]:1,rg?+rg[2]:0)}const r=NBTXT[ck];text=r.text;if(text.length>per){text=text.slice(0,per);note=`only up to p.${i_last(text)} of ${r.pages} was used`}}
+  else if(k[0]==='l'){const l=S.lessons.find(x=>x.id===id);if(!l)continue;label='Lesson: '+l.title;text=lessonText(l)}
+  else if(k[0]==='n'){const n=S.notes.find(x=>x.id===id);if(!n)continue;label='Note: '+n.title;text=n.body}
+  else{const p=S.papers.find(x=>x.id===id);if(!p)continue;label=p.title;text=await paperText(p)}
+  out.push({label,text:String(text).slice(0,per),note})}
+ N.msg='';if(!out.some(s=>s.text.trim().length>200))throw{code:'empty'};return out}
+const nbErr=e=>e&&e.code==='nosel'?'Tick at least one source first':e&&e.code==='empty'?'No readable text was found in those sources. Scanned PDFs need OCR first (CLEARSCAN can do that).':aiErr(e);
+const NB_RULE='Use ONLY the SOURCES below. Do not add facts, figures, names or references from anywhere else. Every item must include "src" (the source number), "page" (the page number from the nearest [p.N] marker before the supporting text, or "" if none) and "quote": a short phrase of 8-20 words copied exactly, word for word, from that source that supports the item. Items without a real supporting quote will be deleted automatically.';
+const srcBlock=src=>src.map((s,i)=>`=== SOURCE ${i+1}: ${s.label} ===\n${s.text}`).join('\n\n');
+function nbVerify(items,src){let gone=0;const ns=src.map(s=>normT(s.text));const kept=(items||[]).filter(x=>{const i=(+x.src||1)-1,ok=x&&ns[i]!=null&&quoteIn(x.quote,ns[i])||(x&&ns.some(n=>quoteIn(x.quote,n)));if(!ok)gone++;return ok});
+ kept.forEach(x=>{let i=(+x.src||1)-1;if(!ns[i]||!quoteIn(x.quote,ns[i]))i=ns.findIndex(n=>quoteIn(x.quote,n));x.src=i+1;x.srcLabel=src[i].label;const raw=src[i].text,pos=raw.toLowerCase().indexOf(String(x.quote).toLowerCase().slice(0,30));x.ctx=raw.slice(Math.max(0,(pos<0?0:pos)-1500),(pos<0?0:pos)+1500)});return{kept,gone}}
+async function nbRun(what){const N=R.NB;if(!Platform.hasAI())return toast(AIOFF());N.busy=what;render();
+ try{const src=await nbSources();render();const notes=src.filter(s=>s.note).map(s=>s.label+': '+s.note);
+  if(what==='guide'){const v=await aiJSON(`Make a study guide for a master's student from their own sources. ${NB_RULE}
+Reply with only JSON: {"title":"","summary":"150-220 words overview","points":[{"heading":"","body":"80-150 words","src":1,"page":"","quote":""}],"terms":[{"term":"","meaning":"","src":1,"page":"","quote":""}],"questions":[{"q":"a question to test understanding","a":"answer from the sources","src":1,"page":"","quote":""}]}
+Give 6-10 points, 8-14 terms and 6 questions.
+${srcBlock(src)}`,'complex');if(!v)throw{};
+   const P=nbVerify(v.points,src),T=nbVerify(v.terms,src),Qs=nbVerify(v.questions,src),gone=P.gone+T.gone+Qs.gone;
+   const g={id:uid(),cid:N.cid,title:String(v.title||'Study guide'),date:today(),srcs:src.map(s=>s.label),summary:String(v.summary||''),points:P.kept.map(({ctx,...x})=>x),terms:T.kept.map(({ctx,...x})=>x),questions:Qs.kept.map(({ctx,...x})=>x),removed:gone,notes};S.nbooks.push(g);save('nbooks');N.open=g.id;toast(gone?`Study guide ready · ${gone} unsupported item${gone>1?'s':''} removed`:'Study guide ready')}
+  else if(what==='quiz'){const v=await aiJSON(`Write a 10-question quiz for a master's student from their own sources: 8 multiple choice (plausible options, exactly one correct) and 2 short written answers. ${NB_RULE}
+Reply with only JSON: {"title":"","questions":[{"type":"mcq","topic":"2-4 words","q":"","options":["","","",""],"answer":0,"explain":"max 30 words","src":1,"page":"","quote":""},{"type":"short","topic":"","q":"","answer":"model answer, 40-80 words","src":1,"page":"","quote":""}]}
+${srcBlock(src)}`,'default');if(!v||!v.questions)throw{};const V=nbVerify(v.questions,src);if(V.kept.length<3)throw{code:'failed',message:'Too few questions could be matched to your sources. Try fewer or shorter sources.'};
+   Object.assign(R.QZ,{quiz:{title:String(v.title||'Notebook quiz'),questions:V.kept,meta:{kind:'nb',srcs:src.map(s=>s.label)}},ans:{},res:null,exp:{},sc:N.cid||'all'});N.busy='';if(V.gone)toast(V.gone+' question'+(V.gone>1?'s':'')+' removed because their quote was not in your sources');return go('quiz')}
+  else if(what==='cards'){const v=await aiJSON(`Make 12-20 flashcards for a master's student from their own sources: key terms, definitions, models, steps and figures worth remembering. ${NB_RULE}
+Reply with only JSON: {"cards":[{"q":"","a":"short answer","src":1,"page":"","quote":""}]}
+${srcBlock(src)}`,'default');const V=nbVerify(v&&v.cards,src);const have=new Set(S.cards.map(c=>c.q));let n=0;V.kept.forEach(c=>{if(have.has(c.q))return;S.cards.push({id:uid(),cid:N.cid,q:String(c.q),a:String(c.a)+` (${c.srcLabel}${c.page?' p.'+c.page:''})`,box:1,next:today()});n++});save('cards');toast(`${n} flashcards added${V.gone?` · ${V.gone} removed (not in your sources)`:''}`)}}
+ catch(e){toast(nbErr(e))}N.busy='';N.msg='';render()}
+async function nbAsk(qs){const N=R.NB;if(!qs)return;if(!Platform.hasAI())return toast(AIOFF());N.busy='ask';N.ask={q:qs,text:''};render();
+ try{const src=await nbSources(200000);const cs=[];src.forEach((s,i)=>{const mk=[...s.text.matchAll(/\[p\.(\d+)\]/g)].map(m=>[m.index,m[1]]);let k=0,pg='';for(let j=0;j<s.text.length;j+=1400){while(k<mk.length&&mk[k][0]<=j+40){pg=mk[k][1];k++}cs.push({si:i,label:s.label+(pg?' p.'+pg:''),text:s.text.slice(j,j+1600)})}});
+  const qt=[...new Set(terms(qs))],N2=cs.length,df={};qt.forEach(t=>df[t]=cs.filter(c=>c.text.toLowerCase().includes(t)).length);
+  const hits=cs.map(c=>{const low=c.text.toLowerCase();let sc=0;qt.forEach(t=>{if(!df[t])return;const n=low.split(t).length-1;if(n)sc+=(1+Math.log(n))*Math.log(1+N2/df[t])});return{...c,sc}}).filter(c=>c.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,12);
+  if(!hits.length){N.ask={q:qs,text:'Your selected sources don\'t seem to mention this. Try other words, or tick more sources.',src:[]};N.busy='';return render()}
+  const t=await Platform.ai(`Answer the student's question using ONLY the passages below from their own sources. Cite every claim like [1] or [2]. If the passages don't answer it, say clearly "Your sources don't cover this" and stop; do not answer from general knowledge. Be precise; 80-250 words. Plain text, no markdown symbols.
+QUESTION: ${qs}
+PASSAGES:
+${hits.map((h,i)=>`[${i+1}] (${h.label}) ${h.text}`).join('\n')}`,{tier:'default'});N.ask={q:qs,text:String(t).trim(),src:hits.map(h=>h.label)}}catch(e){N.ask=null;toast(nbErr(e))}N.busy='';render()}
+R.notebook=function(){const N=R.NB,it=nbItems(),n=Object.values(N.sel).filter(Boolean).length,g=S.nbooks.find(x=>x.id===N.open);
+ if(g)return`<div class="row"><button class="b back" data-act="nbclose">${ico('back',18)} Notebook</button><span class="sp"></span><button class="b dng" data-act="nbdel" data-id="${g.id}">Delete</button></div>
+ <p class="sm mut" style="margin:14px 0 4px">Study guide · ${fmt(g.date)} · from ${esc(g.srcs.join(', '))}</p><h1>${esc(g.title)}</h1>
+ <p class="sm mut">Every point below is backed by a quote found in your sources${g.removed?`; ${g.removed} item${g.removed>1?'s were':' was'} removed because no matching quote was found`:''}.${(g.notes||[]).length?' Note: '+esc(g.notes.join('; '))+'.':''}</p>
+ <p style="font-size:17px;white-space:pre-wrap">${esc(g.summary)}</p>
+ ${g.points.map(p=>`<div class="card" style="margin-top:12px"><h2>${esc(p.heading)}</h2><p class="note-body" style="margin-top:6px">${esc(p.body)}</p><p class="sm mut" style="margin:6px 0 0">${esc(p.srcLabel||'')}${p.page?' p.'+esc(p.page):''} · “${esc(p.quote)}”</p></div>`).join('')}
+ ${g.terms.length?`<div class="card" style="margin-top:12px"><h2>Key terms</h2><dl>${g.terms.map(t=>`<dt style="font-weight:600;margin-top:8px">${esc(t.term)}</dt><dd style="margin:2px 0 0">${esc(t.meaning)} <span class="sm mut">(${esc(t.srcLabel||'')}${t.page?' p.'+esc(t.page):''})</span></dd>`).join('')}</dl></div>`:''}
+ ${g.questions.length?`<div class="card" style="margin-top:12px"><h2>Test yourself</h2>${g.questions.map((q,k)=>`<details class="res"><summary><b>${k+1}. ${esc(q.q)}</b></summary><p class="sm" style="color:var(--ok)">${esc(q.a)} <span class="mut">(${esc(q.srcLabel||'')}${q.page?' p.'+esc(q.page):''})</span></p></details>`).join('')}</div>`:''}
+ <div class="row" style="margin-top:12px"><button class="b" data-act="nbnote" data-id="${g.id}">Save to Notes</button></div>`;
+ return`<h1>Study notebook</h1><p class="sm mut">Pick your own textbooks, lessons, papers or notes. Study guides, quizzes and flashcards are written only from them, and every item is checked against a quote from your sources; anything that can't be matched is removed.</p>${aiOff()}
+ <div class="card" style="margin-top:12px"><div class="row"><h2 class="sp">1. Choose sources</h2><span class="sm mut">${n} selected</span></div>
+ ${it.length?`<div style="max-height:46vh;overflow:auto;margin-top:6px">${it.map(x=>`<div class="row" style="flex-wrap:nowrap;gap:8px;margin-top:6px"><label class="chk sp" style="margin:0"><input type="checkbox" data-nbs="${x.k}" ${N.sel[x.k]?'checked':''}><span>${esc(x.t)}<br><span class="sm mut">${esc(x.s)}</span></span></label>${x.pdf&&N.sel[x.k]?`<input data-nbr="${x.k}" value="${esc(N.rng[x.k]||'')}" placeholder="Pages, e.g. 40-85" style="width:130px;flex:none" aria-label="Pages">`:''}</div>`).join('')}</div>`:'<p class="empty">Add PDFs in Research → Books, or write lessons first.</p>'}
+ <p class="sm mut" style="margin:8px 0 0">For a whole textbook, give a page range (one or two chapters) for the best results.</p></div>
+ <div class="card" style="margin-top:12px"><h2>2. Make</h2><label for="nbc">Save flashcards to</label><select id="nbc">${courseOpts().map(([v,l])=>`<option value="${esc(v)}" ${v===N.cid?'selected':''}>${esc(l)}</option>`).join('')}</select>
+ <div class="row" style="margin-top:12px">${B2('nbguide',N.busy==='guide','Study guide','pri',!n)}${B2('nbquiz',N.busy==='quiz','Quiz','hl',!n)}${B2('nbcards',N.busy==='cards','Flashcards','',!n)}</div>${N.msg?`<p class="sm mut" style="margin:8px 0 0">${esc(N.msg)}</p>`:''}
+ <form id="nbask" class="row" style="margin-top:14px"><input name="q" placeholder="Ask a question about these sources" style="flex:1" autocomplete="off" aria-label="Question"><button class="b" ${N.busy||!n?'disabled':''}>${N.busy==='ask'?'<span class="spin"></span>':'Ask'}</button></form>
+ ${N.ask&&N.ask.text?`<div class="card" style="margin-top:10px;background:light-dark(#f4f6ff,#191c30)"><b class="sm">${esc(N.ask.q)}</b><div class="note-body sm" style="margin-top:6px">${esc(N.ask.text)}</div>${(N.ask.src||[]).length?`<p class="sm mut" style="margin:6px 0 0">${N.ask.src.map((s,k)=>`[${k+1}] ${esc(s)}`).join(' · ')}</p>`:''}</div>`:''}</div>
+ ${S.nbooks.length?`<div class="card" style="margin-top:12px"><h2>My study guides</h2><ul class="list">${S.nbooks.slice().reverse().map(g=>`<li class="clk" data-act="nbopen" data-id="${g.id}"><span class="sp"><b>${esc(g.title)}</b><br><span class="sm mut">${fmt(g.date)} · ${esc(g.srcs.join(', ').slice(0,90))}</span></span>${ico('chev',18)}</li>`).join('')}</ul></div>`:''}`};
+
+/* ---------- events for the new features ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.closest('#dform'))return;const d=t.dataset;
+ const L=R.LS,ls=view==='lesson'?curLesson():null,mm=ls&&modOf(ls.mid);
+ switch(d.act){
+  case'gread':if(mm){mm.m.read=true;save('courses');checkDone(mm.m);render()}return;
+  case'gqa':if(mm){mm.m.qa=true;save('courses');checkDone(mm.m);render()}return;
+  case'gqjump':{const el=document.querySelector('[data-pls="qs"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+  case'gskip':if(mm){mm.m.done=true;mm.m.ft=true;save('courses');render();toast('Marked done. Take the topic quiz any time to confirm it.')}return;
+  case'tqgo':return tqGen(ls);
+  case'xcatch':return extraLesson('catchup',ls);case'xdeep':return extraLesson('deeper',ls);
+  case'xcatchq':case'xdeepq':{const mt=R.QZ.quiz&&R.QZ.quiz.meta,l=mt&&S.lessons.find(x=>x.id===mt.lid);if(!l)return;R.QZ.quiz=null;R.QZ.res=null;openLessonById(l.id);return extraLesson(d.act==='xcatchq'?'catchup':'deeper',l)}
+  case'tqback':{const mt=R.QZ.quiz&&R.QZ.quiz.meta;R.QZ.quiz=null;R.QZ.res=null;return mt&&mt.lid?openLessonById(mt.lid):go('quiz')}
+  case'qzexp':return explainQ(+d.i);
+  case'qzrev':{const z=R.QZ.quiz,x=z.questions[+d.i],lid=z.meta&&z.meta.lid;if(!lid)return;openLessonById(lid);setTimeout(()=>{const el=document.querySelector('[data-hsec="s'+x.sec+'"]');if(el){const c=el.closest('.card')||el;c.scrollIntoView({behavior:'smooth',block:'start'});c.style.outline='3px solid var(--hl)';setTimeout(()=>c.style.outline='',2500)}},120);return}
+  case'fcexp':return explainCard();
+  case'lsguide':{if(!ls)return;Object.assign(R.TU,{guided:{lid:ls.id},msgs:[],sc:ls.cid||'all'});go('tutor');return tutorAsk('Please start the guided lesson.')}
+  case'tuguideoff':R.TU.guided=null;R.TU.msgs=[];return render();
+  case'mkrub':{const t2=S.tasks.find(x=>x.id===R.MK.tid);const b=$('#mk_b');if(t2&&b&&b.value.trim()!==briefOf(t2)){t2.brief=b.value.trim();save('tasks')}if(!t2||!briefOf(t2))return toast('Add the brief first');R.MK.busy='rub';const x=$('#mk_x');if(x)R.MK.text=x.value;render();makeRubric(t2).then(()=>toast('Rubric ready')).catch(er=>toast(aiErr(er))).finally(()=>{R.MK.busy='';render()});return}
+  case'mkgo':{const t2=S.tasks.find(x=>x.id===R.MK.tid),b=$('#mk_b');if(t2&&b&&b.value.trim()&&b.value.trim()!==briefOf(t2)){t2.brief=b.value.trim();save('tasks')}return markSub()}
+  case'mkgo2':R.MK.tid=d.id;return go('mark');
+  case'mkfile':{const f=$('#mkin');if(f){f.value='';f.click()}return}
+  case'mkopen':R.MK.open=d.id;return render();
+  case'mkload':{const s=S.subs.find(x=>x.id===d.id);if(s){R.MK.text=s.text;R.MK.fname='';render();const x=$('#mk_x');if(x){x.scrollIntoView({behavior:'smooth',block:'center'});x.focus()}}return}
+  case'mkcopy':{const s=S.subs.find(x=>x.id===d.id),r=s.res;return copyT(`${C(s.cid).code} · version ${s.ver} · ${r.overall}% (${r.band})\n\n${r.summary}\n\n${r.criteria.map(c=>`${c.name} (${c.weight}%): ${c.score}% · ${c.comment}`).join('\n')}\n\nSTRENGTHS\n- ${r.strengths.join('\n- ')}\n\nTO IMPROVE\n- ${r.improve.join('\n- ')}\n\nMOST IMPORTANT FIX: ${r.next}\n\nCOMMENTS\n${r.comments.map(c=>`"${c.quote}": ${c.comment}`).join('\n')}`,'Feedback copied')}
+  case'pshift':if(t.dataset.sure){shiftProgramme(+d.w);return render()}t.dataset.sure=1;t.textContent='Tap again to move the dates';return;
+  case'nbguide':return nbRun('guide');case'nbquiz':return nbRun('quiz');case'nbcards':return nbRun('cards');
+  case'nbopen':R.NB.open=d.id;render();return window.scrollTo(0,0);case'nbclose':R.NB.open='';return render();
+  case'nbdel':if(t.dataset.sure){S.nbooks=S.nbooks.filter(x=>x.id!==d.id);R.NB.open='';save('nbooks');return render()}t.dataset.sure=1;t.textContent='Tap again';return;
+  case'nbnote':{const g=S.nbooks.find(x=>x.id===d.id);S.notes.push({id:uid(),cid:g.cid||'',title:'Study guide: '+g.title,updated:today(),body:[g.summary,...g.points.map(p=>p.heading.toUpperCase()+'\n'+p.body+`\n(${p.srcLabel}${p.page?' p.'+p.page:''})`),g.terms.length?'KEY TERMS\n'+g.terms.map(t=>'- '+t.term+': '+t.meaning).join('\n'):''].filter(Boolean).join('\n\n')});save('notes');return toast('Saved to Notes')}
+ }});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='mk_t'){R.MK.tid=t.value;R.MK.open='';return render()}
+ if(t.id==='mk_b'){const t2=S.tasks.find(x=>x.id===R.MK.tid);if(t2){t2.brief=t.value.trim();save('tasks');const x=$('#mk_x');if(x)R.MK.text=x.value;render()}return}
+ if(t.id==='mkin'&&t.files[0]){const f=t.files[0];toast('Reading '+f.name+'…');try{const tx=String(await readDoc(f)).replace(/\n{3,}/g,'\n\n').trim();if(wc(tx)<50)throw 0;R.MK.text=tx;R.MK.fname=f.name;render();toast(wc(tx)+' words read')}catch(x){toast('That file could not be read. Try saving it as .docx or paste the text.')}return}
+ if(t.dataset.nbs){R.NB.sel[t.dataset.nbs]=t.checked;return render()}
+ if(t.dataset.nbr){R.NB.rng[t.dataset.nbr]=t.value.trim();return}
+ if(t.id==='nbc'){R.NB.cid=t.value;return}});
+document.addEventListener('input',e=>{if(e.target.id==='mk_x'){R.MK.text=e.target.value;const w=$('#mkwc');if(w)w.textContent=wc(e.target.value)+' words'}});
+document.addEventListener('submit',e=>{const f=e.target;
+ if(f.id==='nbask'){e.preventDefault();const v=String(new FormData(f).get('q')||'').trim();return nbAsk(v)}
+ if(f.id==='outform'){e.preventDefault();const c=S.courses.find(x=>x.id===f.dataset.c),o=String(new FormData(f).get('o')||'').split('\n').map(x=>x.replace(/^[-•\d.\s]+/,'').trim()).filter(x=>x.length>3);if(!c||!o.length)return toast('Add at least one outcome');c.outcomes=o;save('courses');render();return toast('Outcomes saved')}});
+
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.some(x=>x[0]===v)&&v!==view){view=v;render()}});
 render();
 
