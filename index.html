@@ -438,7 +438,7 @@ function _oldTabs(){const g=grp(view);lastIn[g[0]]=view;$('#tabs').innerHTML=GRO
 function _oldSub(){const g=grp(view);if(g[1].length<2)return'';const L=Object.fromEntries(VIEWS);return`<div class="seg subnav" role="group" aria-label="${g[0]}">${g[1].filter(v=>!['lesson','reader'].includes(v)||view===v).map(v=>`<button data-v="${v}" aria-pressed="${v===view}">${L[v]}</button>`).join('')}</div>`}
 function go(v){view=v;history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 
-function render(){renderTabs();const f=R[view]||R.home;$('#app').innerHTML=subnav()+(isSample?`<p class="sm mut" style="margin:0 0 12px">Showing sample content so you can see how it works — edit it or clear it under Backup.</p>`:'')+f();if(view==='more'&&!devVoices.length&&!render._vl){render._vl=1;loadDevVoices().then(()=>{if(view==='more')render()})}if(view==='map')drawMap();if(view==='reader')rdDraw();if(typeof plBar==='function')plBar()}
+function render(){renderTabs();const f=R[view]||R.home;$('#app').innerHTML=subnav()+(isSample?`<p class="sm mut" style="margin:0 0 12px">Showing sample content so you can see how it works — edit it or clear it under Backup.</p>`:'')+f();if(view==='more'&&!devVoices.length&&!render._vl){render._vl=1;Promise.all([loadDevVoices(),HOST==='self'?AudioStore.refresh():null]).then(()=>{if(view==='more')render()})}if(view==='map')drawMap();if(view==='reader')rdDraw();if(typeof plBar==='function')plBar()}
 
 const R={
 home(){
@@ -1208,8 +1208,8 @@ R.LS={cid:'',mid:'',lid:'',busy:'',show:{},q:'',hlSel:-1,free:{}};
 const topicName=t=>String(t).replace(/^Week \d+\s*·[^—]*—\s*/,'');
 const lessonOf=mid=>S.lessons.filter(l=>l.mid===mid&&!l.old).slice(-1)[0];
 function nextTopic(){for(const c of S.courses)for(const m of c.modules)if(!m.done)return{c,m};return null}
-function openLesson(cid,mid){Object.assign(R.LS,{cid,mid,lid:'',show:{},hlSel:-1});go('lesson');window.scrollTo(0,0);if(!lessonOf(mid)&&Platform.hasAI())genLesson()}
-function openLessonById(id){const l=S.lessons.find(x=>x.id===id);if(!l)return;Object.assign(R.LS,{cid:l.cid,mid:l.mid,lid:l.id,show:{},hlSel:-1});go('lesson');window.scrollTo(0,0)}
+function openLesson(cid,mid){if(HOST==='self'){const l0=lessonOf(mid);if(l0)AudioStore.refresh(l0.id).then(()=>{if(view==='lesson')render()})}Object.assign(R.LS,{cid,mid,lid:'',show:{},hlSel:-1});go('lesson');window.scrollTo(0,0);if(!lessonOf(mid)&&Platform.hasAI())genLesson()}
+function openLessonById(id){const l=S.lessons.find(x=>x.id===id);if(!l)return;if(HOST==='self')AudioStore.refresh(id).then(()=>{if(view==='lesson')render()});Object.assign(R.LS,{cid:l.cid,mid:l.mid,lid:l.id,show:{},hlSel:-1});go('lesson');window.scrollTo(0,0)}
 function curLesson(){const L=R.LS;return L.lid?S.lessons.find(x=>x.id===L.lid):lessonOf(L.mid)}
 const lessonBooks=d=>d.books&&d.books.length?d.books:(d.reading||[]).map(r=>({title:String(r)}));
 /* highlights */
@@ -1235,7 +1235,7 @@ R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?l
  <p class="sm mut" style="margin:14px 0 4px">${esc(c?c.code+' · '+c.name:(ls.ccode||'')+' '+(ls.cname||''))}${m?' · '+esc((m.title.match(/^Week \d+/)||['Topic'])[0]):''}</p><h1>${esc(title)}</h1>`;
  if(!d)return head+(L.busy==='gen'?`<div class="card" style="margin-top:16px;text-align:center;padding:40px 18px"><span class="spin" style="width:28px;height:28px"></span><p>Researching and writing an in-depth lesson. This takes about 2–4 minutes; you can keep using the app.</p><p class="sm mut" id="lsprog">${esc(L.prog||'')}</p></div>`:`${aiOff()}<div class="card" style="margin-top:16px"><p>No lesson for this topic yet.</p>${B2('lsgen',false,'Write this lesson',undefined,!Platform.hasAI())}</div>`);
  const books=lessonBooks(d),old=S.lessons.filter(x=>x.mid===ls.mid&&x.old&&x.mid);
- return head+`<div class="row" style="margin-top:10px"><button class="b hl" data-act="listen" style="display:inline-flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg> ${PL.lid===ls.id?'Listening':ls.listen?'Resume listening':'Listen to this lesson'}</button><button class="lnk" data-v="more">Change voice</button></div><p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · select any text to highlight it</p>
+ return head+`<div class="row" style="margin-top:10px"><button class="b hl" data-act="listen" style="display:inline-flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg> ${PL.lid===ls.id?'Listening':ls.listen?'Resume listening':'Listen to this lesson'}</button><button class="lnk" data-v="more">Change voice</button>${audioBadge(ls)}</div><p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · select any text to highlight it</p>
  <div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end you'll be able to</h2><ul style="margin:8px 0 0">${(d.objectives||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ul></div>
  ${d.overview?`<p style="font-size:17px;margin-top:16px;white-space:pre-wrap" data-hsec="ov">${hlBody(ls,'ov',d.overview)}</p>`:''}
  ${(d.sections||[]).map((s,k)=>`<div class="card" style="margin-top:12px"><h2>${esc(s.heading)}</h2><div class="note-body" style="margin-top:8px;line-height:1.7" data-hsec="s${k}">${hlBody(ls,'s'+k,s.body)}</div>${(s.sources||[]).length?`<details style="margin-top:8px"><summary class="sm mut" style="cursor:pointer">Web sources checked (${s.sources.length})</summary><ul class="sm">${s.sources.filter(x=>/^https:/.test(x.url)).map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul></details>`:''}</div>`).join('')}
@@ -1369,7 +1369,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0313';
+const APP_BUILD=/*BUILD*/'2026.12.22-0322';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1475,13 +1475,14 @@ function voiceCard(){const src=lsGet('sh_voice_src')||'auto',gem=HOST==='self',i
  ${gem?`<div class="seg" style="margin-top:10px">${[['auto','This device'],['gemini','Gemini natural voice']].map(([v,l])=>`<button data-vsrc="${v}" aria-pressed="${(src==='gemini'?'gemini':'auto')===v}">${l}</button>`).join('')}</div>
  ${src==='gemini'?`<label for="vc_g">Gemini voice</label><select id="vc_g">${GEM_VOICES.map(([v,l])=>`<option value="${v}" ${(lsGet('sh_gem_voice')||'Kore')===v?'selected':''}>${l}</option>`).join('')}</select><p class="sm mut" style="margin:6px 0 0">Sounds like a real person. Uses your Gemini key; each part takes a few seconds to prepare, and Google's free allowance for voice is small.</p>`:''}`:''}
  ${src!=='gemini'?`<label for="vc_d">${isNat?'Phone voice':'Device voice'}</label><select id="vc_d"><option value="">Best available</option>${devVoices.map(v=>`<option value="${esc(v.id)}" ${(isNat?lsGet('sh_voice_idx'):lsGet('sh_voice_name'))===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select>${window.shDesktop?'<p class="sm mut" style="margin:6px 0 0">Windows\' built-in voices sound robotic. For a natural voice, choose Gemini above.</p>':''}`:''}
- <div class="row" style="margin-top:12px"><button class="b pri" data-act="vcprev">Preview</button></div></div>`}
+ <div class="row" style="margin-top:12px"><button class="b pri" data-act="vcprev">Preview</button></div>${HOST==='self'?(()=>{const tot=Object.values(AudioStore.stat).reduce((a,x)=>a+x.size,0),n=Object.keys(AudioStore.stat).length;return`<p class="sm mut" style="margin:14px 0 6px">Saved lesson audio on this device: ${n} lesson${n===1?'':'s'} · ${(tot/1048576).toFixed(1)} MB</p>${n?'<button class="b dng" data-act="audclear">Delete all saved audio</button>':''}`})():''}</div>`}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-vsrc],[data-act="vcprev"]');if(!t)return;
  if(t.dataset.vsrc){lsSet('sh_voice_src',t.dataset.vsrc==='auto'?'':t.dataset.vsrc);Speech.eng=null;if(t.dataset.vsrc==='gemini'&&!Platform.hasAI())toast('Add your Gemini key above first.');return render()}
  GemVoice.unlock();Speech.stop();Speech.eng=null;const eng=await Speech.init();if(!eng)return toast(Speech.why());toast(eng==='gemini'?'Preparing the Gemini voice…':'Playing preview');
  try{await Speech.say('Welcome to your lesson. Critical path analysis shows which activities control the finish date of your project.')}catch(x){if(x&&x.code!=='stopped')toast(aiErr(x))}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='vc_d'){if(nativeTTS())lsSet('sh_voice_idx',t.value);else lsSet('sh_voice_name',t.value);Speech.eng=null}if(t.id==='vc_g'){lsSet('sh_gem_voice',t.value);Speech.eng=null}if(t.id==='vc_c'){lsSet('sh_claude_voice',t.value)}});
 /* ---------- listen: lessons read aloud ---------- */
+
 /* phone voice in the Android app: works whichever way the app exposes the plugin */
 function nativeTTS(){const C=window.Capacitor;if(!C)return null;
  if(C.Plugins&&C.Plugins.TextToSpeech&&C.Plugins.TextToSpeech.speak)return C.Plugins.TextToSpeech;
@@ -1520,7 +1521,7 @@ const Speech={eng:null,ct:null,nat:null,rate:+(lsGet('sh_rate')||1),
  prefetch(text){if(this.eng==='gemini'&&text)GemVoice.fetch(text).catch(()=>{})},
  stop(){try{if(this.eng==='claude')this.ct.stop();else if(this.eng==='gemini')GemVoice.stop();else if(this.eng==='native')this.nat.stop();else if(this.eng==='web')speechSynthesis.cancel()}catch(e){}}};
 const PL={lid:'',q:[],i:0,on:false,tok:0};
-function lessonChunks(ls){const d=ls.data,out=[],add=(k,label,txt)=>{txt=String(txt||'').replace(/\s+/g,' ').trim();if(!txt)return;const max=Speech.max(),sents=txt.match(/[^.!?;:]+[.!?;:]*\s*/g)||[txt];let cur='';sents.forEach(s=>{if((cur+s).length>max&&cur){out.push({k,label,t:cur.trim()});cur=''}while(s.length>max){out.push({k,label,t:s.slice(0,max)});s=s.slice(max)}cur+=s});if(cur.trim())out.push({k,label,t:cur.trim()})};
+function lessonChunks(ls,maxOv){const d=ls.data,out=[],add=(k,label,txt)=>{txt=String(txt||'').replace(/\s+/g,' ').trim();if(!txt)return;const max=maxOv||Speech.max(),sents=txt.match(/[^.!?;:]+[.!?;:]*\s*/g)||[txt];let cur='';sents.forEach(s=>{if((cur+s).length>max&&cur){out.push({k,label,t:cur.trim()});cur=''}while(s.length>max){out.push({k,label,t:s.slice(0,max)});s=s.slice(max)}cur+=s});if(cur.trim())out.push({k,label,t:cur.trim()})};
  add('ov','Introduction',ls.title+'. '+(d.overview||''));
  (d.sections||[]).forEach((s,k)=>add('s'+k,s.heading,`Section ${k+1}. ${s.heading}. ${s.body}`));
  if(d.example)add('ex','Worked example','Worked example. '+d.example.title+'. '+d.example.body);
@@ -1555,6 +1556,54 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pl],[data-
   case'close':PL.on=false;PL.tok++;Speech.stop();if(ls){ls.listen=PL.i<PL.q.length?PL.i:0;save('lessons')}PL.lid='';return plBar();
   case'open':if(ls){openLessonById(ls.id)}return;
  }});
+
+/* ---------- saved lesson audio (Gemini voice): kept on this device, compressed ---------- */
+const AudioStore={db:null,stat:{},
+ open(){if(this.db)return Promise.resolve(this.db);return new Promise((ok,no)=>{try{const r=indexedDB.open('studyhub-audio',1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore('clips',{keyPath:'k'});s.createIndex('lid','lid')};r.onsuccess=()=>{this.db=r.result;ok(this.db)};r.onerror=()=>no(r.error)}catch(e){no(e)}})},
+ async get(k){const db=await this.open();return new Promise(ok=>{const q=db.transaction('clips').objectStore('clips').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})},
+ async put(v){const db=await this.open();return new Promise(ok=>{const t=db.transaction('clips','readwrite');t.objectStore('clips').put(v);t.oncomplete=()=>ok(true);t.onerror=()=>ok(false)})},
+ async byLesson(lid){const db=await this.open();return new Promise(ok=>{const q=db.transaction('clips').objectStore('clips').index('lid').getAll(lid);q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})},
+ async all(){const db=await this.open();return new Promise(ok=>{const q=db.transaction('clips').objectStore('clips').getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})},
+ async delLesson(lid){const db=await this.open(),items=await this.byLesson(lid);return new Promise(ok=>{const t=db.transaction('clips','readwrite'),s=t.objectStore('clips');items.forEach(i=>s.delete(i.k));t.oncomplete=()=>ok(true);t.onerror=()=>ok(false)})},
+ async clear(){const db=await this.open();return new Promise(ok=>{const t=db.transaction('clips','readwrite');t.objectStore('clips').clear();t.oncomplete=()=>ok(true)})},
+ async refresh(lid){try{const items=lid?await this.byLesson(lid):await this.all();if(lid){this.stat[lid]={keys:new Set(items.map(i=>i.k)),size:items.reduce((a,i)=>a+(i.size||0),0)}}else{this.stat={};items.forEach(i=>{const s=this.stat[i.lid]||(this.stat[i.lid]={keys:new Set(),size:0});s.keys.add(i.k);s.size+=i.size||0})}}catch(e){}}};
+function hashKey(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(h2>>>0).toString(36)+(h1>>>0).toString(36)}
+const clipKey=text=>hashKey((lsGet('sh_gem_voice')||'Kore')+'|'+text);
+/* compress: Opus through the browser's built-in encoder; fallback 8-bit μ-law at 16 kHz */
+async function encodeClip(f,sr){
+ if(window.AudioEncoder&&window.AudioData){try{const chunks=[];let desc=null;const enc=new AudioEncoder({output:(c,meta)=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);chunks.push({t:c.timestamp,d:c.duration,type:c.type,b});if(meta&&meta.decoderConfig&&meta.decoderConfig.description)desc=new Uint8Array(meta.decoderConfig.description)},error:()=>{}});
+  const cfg={codec:'opus',sampleRate:sr,numberOfChannels:1,bitrate:32000};const sup=await AudioEncoder.isConfigSupported(cfg);if(!sup.supported)throw 0;enc.configure(cfg);
+  for(let i=0;i<f.length;i+=sr){const part=f.subarray(i,Math.min(f.length,i+sr));enc.encode(new AudioData({format:'f32',sampleRate:sr,numberOfFrames:part.length,numberOfChannels:1,timestamp:Math.round(i/sr*1e6),data:part}))}
+  await enc.flush();enc.close();if(!chunks.length)throw 0;return{enc:'opus',sr,chunks,desc,n:f.length,size:chunks.reduce((a,c)=>a+c.b.length,0)}}catch(e){}}
+ const ratio=sr/16000,n=Math.floor(f.length/ratio),u=new Uint8Array(n);for(let i=0;i<n;i++){let x=Math.max(-1,Math.min(1,f[Math.floor(i*ratio)]));const sg=x<0?0x80:0;x=Math.abs(x);const m=Math.log(1+255*x)/Math.log(256);u[i]=sg|Math.round(m*127)}return{enc:'mulaw',sr:16000,b:u,size:u.length}}
+async function decodeClip(v){
+ if(v.enc==='mulaw'){const f=new Float32Array(v.b.length);for(let i=0;i<f.length;i++){const c=v.b[i],sg=c&0x80?-1:1,m=(c&0x7f)/127;f[i]=sg*(Math.pow(256,m)-1)/255}return{f,rate:v.sr}}
+ const parts=[];let rate=v.sr,total=0;const dec=new AudioDecoder({output:a=>{const n=a.numberOfFrames,tmp=new Float32Array(n);a.copyTo(tmp,{planeIndex:0,format:'f32-planar'});rate=a.sampleRate||rate;parts.push(tmp);total+=n;a.close()},error:()=>{}});
+ const cfg={codec:'opus',sampleRate:v.sr,numberOfChannels:1};if(v.desc)cfg.description=v.desc;dec.configure(cfg);
+ v.chunks.forEach(c=>dec.decode(new EncodedAudioChunk({type:c.type||'key',timestamp:c.t,duration:c.d,data:c.b})));await dec.flush();dec.close();
+ const f=new Float32Array(total);let p=0;parts.forEach(x=>{f.set(x,p);p+=x.length});const want=Math.round(v.n*rate/v.sr);return{f:f.length>want?f.subarray(0,want):f,rate}}
+/* saved clips are used before asking Gemini, and new clips are saved after playing */
+const _gemFetch=GemVoice.fetch.bind(GemVoice);
+GemVoice.fetch=function(text){const ck='S|'+(lsGet('sh_gem_voice')||'Kore')+'|'+text;if(this.cache.has(ck))return this.cache.get(ck);const lid=PL.lid||R.LS.saving||'';
+ const pr=(async()=>{const k=clipKey(text);try{const v=await AudioStore.get(k);if(v)return await decodeClip(v)}catch(e){}
+  const res=await _gemFetch(text);try{if(lid){const c=await encodeClip(res.f,res.rate);await AudioStore.put({k,lid,at:Date.now(),...c});const s=AudioStore.stat[lid]||(AudioStore.stat[lid]={keys:new Set(),size:0});if(!s.keys.has(k)){s.keys.add(k);s.size+=c.size}}}catch(e){}return res})();
+ this.cache.set(ck,pr);pr.catch(()=>this.cache.delete(ck));if(this.cache.size>8)this.cache.delete(this.cache.keys().next().value);return pr};
+/* save a whole lesson ahead of time */
+async function saveLessonAudio(ls){if(!Platform.hasAI())return toast(AIOFF());if(lsGet('sh_voice_src')!=='gemini'){lsSet('sh_voice_src','gemini');Speech.eng=null}
+ const q=lessonChunks(ls,1600);
+ R.LS.saving=ls.id;Platform.onWait=w=>{const e=$('#lsaudio');if(e)e.textContent=w==='switch'?'Switching model…':w==='slow'?'Google is slow, retrying…':`Pausing ${w}s for Gemini's limit…`};
+ let done=0;try{await AudioStore.refresh(ls.id);for(const c of q){const k=clipKey(c.t);if(!(AudioStore.stat[ls.id]&&AudioStore.stat[ls.id].keys.has(k)))await GemVoice.fetch(c.t);done++;const e=$('#lsaudio');if(e)e.textContent=`Saving audio… ${done} of ${q.length}`}
+  toast('Lesson audio saved. It plays instantly, even offline.')}catch(e){toast(aiErr(e)+(done?` ${done} of ${q.length} parts are saved; tap again to finish.`:''))}
+ Platform.onWait=null;R.LS.saving='';await AudioStore.refresh(ls.id);render()}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act="lsaudsave"],[data-act="lsauddel"],[data-act="audclear"]');if(!t)return;
+ if(t.dataset.act==='audclear'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to delete all saved audio';return}await AudioStore.clear();AudioStore.stat={};render();return toast('Saved audio deleted')}
+ const ls=curLesson();if(!ls)return;
+ if(t.dataset.act==='lsaudsave'){GemVoice.unlock();return saveLessonAudio(ls)}
+ if(t.dataset.act==='lsauddel'){await AudioStore.delLesson(ls.id);delete AudioStore.stat[ls.id];render();return toast('Saved audio removed for this lesson')}});
+function audioBadge(ls){if(HOST!=='self')return'';const s=AudioStore.stat[ls.id],q=lessonChunks(ls,1600).map(c=>clipKey(c.t)),have=s?q.filter(k=>s.keys.has(k)).length:0,mb=s?(s.size/1048576).toFixed(1):'0';
+ if(R.LS.saving===ls.id)return`<span class="sm mut" id="lsaudio">Saving audio…</span>`;
+ if(have&&have>=q.length)return`<span class="tag ok">Audio saved · ${mb} MB</span><button class="lnk" data-act="lsauddel">Remove</button>`;
+ return`<button class="lnk" data-act="lsaudsave">${have?`Finish saving audio (${have}/${q.length})`:'Save audio for offline'}</button>`}
 
 /* forms */
 const STAT=['Not started','Drafting','Submitted','Graded'];
