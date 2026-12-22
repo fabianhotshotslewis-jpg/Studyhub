@@ -247,10 +247,19 @@ const PSelf={
  async signIn(email,pw){const sb=await this.sb();const{error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;return this.init()},
  async signUp(email,pw){const sb=await this.sb();const{data,error}=await sb.auth.signUp({email,password:pw});if(error)throw error;if(data&&data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length)return'exists';return data&&data.session?this.init():'confirm'},
  async signOut(){const sb=await this.sb();await sb.auth.signOut();this.ready=false;this._uid=null;this.email=''},
- async loadAll(keys){const sb=await this.sb();const{data,error}=await sb.from('studyhub_docs').select('key,d');if(error)throw syncErr(error);const got={};let found=false;(data||[]).forEach(r=>{if(keys.includes(r.key)){got[r.key]=r.d;found=true}});await this.signAll();return found?got:null},
- async saveKey(k,val){const sb=await this.sb();let{error}=await sb.from('studyhub_docs').upsert({user_id:this._uid,key:k,d:val,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
-  if(error&&/JWT|token|expired/i.test(error.message||'')){try{await sb.auth.refreshSession()}catch(e){}({error}=await sb.from('studyhub_docs').upsert({user_id:this._uid,key:k,d:val,updated_at:new Date().toISOString()},{onConflict:'user_id,key'}))}
-  if(error)throw syncErr(error)},
+ /* where data lives: Study Hub's own table if it has been set up, otherwise TALLYMARK's existing table in the
+    same project, under keys starting "studyhub_" (TALLYMARK only reads its own "lib" and "e_" entries) */
+ _tbl:lsGet('sh_tbl')||'',_pre(){return this._tbl==='forge_docs'?'studyhub_':''},
+ async _read(tbl){const sb=await this.sb();const{data,error}=await sb.from(tbl).select('key,d');if(error)throw syncErr(error);const pre=tbl==='forge_docs'?'studyhub_':'',got={};let found=false;(data||[]).forEach(r=>{if(pre&&!String(r.key).startsWith(pre))return;const k=String(r.key).slice(pre.length);got[k]=r.d;found=true});return found?got:null},
+ async loadAll(keys){let got=null;this._migrate=false;
+  try{got=await this._read('studyhub_docs');if(this._tbl!=='studyhub_docs'){this._tbl='studyhub_docs';lsSet('sh_tbl','studyhub_docs');if(!got){try{const f=await this._read('forge_docs');if(f){got=f;this._migrate=true}}catch(e){}}}}
+  catch(e){if(e.code!=='notable')throw e;got=await this._read('forge_docs');if(this._tbl!=='forge_docs'){this._tbl='forge_docs';lsSet('sh_tbl','forge_docs')}}
+  if(got){Object.keys(got).forEach(k=>{if(!keys.includes(k))delete got[k]});if(!Object.keys(got).length)got=null}
+  await this.signAll();return got},
+ async saveKey(k,val){const sb=await this.sb();if(!this._tbl){try{await this.loadAll([])}catch(e){}}const tbl=this._tbl||'studyhub_docs',row=()=>({user_id:this._uid,key:this._pre()+k,d:val,updated_at:new Date().toISOString()});
+  let{error}=await sb.from(tbl).upsert(row(),{onConflict:'user_id,key'});
+  if(error&&/JWT|token|expired/i.test(error.message||'')){try{await sb.auth.refreshSession()}catch(e){}({error}=await sb.from(tbl).upsert(row(),{onConflict:'user_id,key'}))}
+  if(error){const e2=syncErr(error);if(e2.code==='notable'&&tbl==='studyhub_docs'){this._tbl='forge_docs';lsSet('sh_tbl','forge_docs');return this.saveKey(k,val)}throw e2}},
  /* AI */
  key(){return lsGet('sh_gemini')},model(t){return lsGet('sh_model_'+t)||GEM_DEF[t]||GEM_DEF.default},
  hasAI(){return!!this.key()},
@@ -554,7 +563,7 @@ async function uploadPdf(file){
  try{const a=await Platform.upload(file);const p=pendingPdf||{};
   if(p.lib){const b=S.library.find(x=>x.id===p.lib);if(b){b.asset=a.id;b.size=a.size}}
   else{const b=p.book||{};S.library.push({id:uid(),title:b.title||file.name.replace(/\.pdf$/i,''),authors:b.authors||'',source:b.source||'Uploaded',license:b.license||'',cid:filt!=='all'?filt:'',asset:a.id,size:a.size,added:today()})}
-  save('library');render();toast('Added to your library')}catch(e){toast('Upload failed. Please try again.')}
+  save('library');render();toast('Added to your library')}catch(e){toast(HOST==='self'&&/bucket|not found/i.test(String(e&&e.message))?'PDF storage is not set up in Supabase, so PDFs can be read but not kept in the cloud. Your other work still syncs.':'Upload failed. Please try again.')}
  pendingPdf=null}
 function seg(){return`<div class="seg filt" style="margin-top:12px" role="group" aria-label="Filter by course"><button data-filt="all" aria-pressed="${filt==='all'}">All</button>${S.courses.map(c=>`<button data-filt="${c.id}" aria-pressed="${filt===c.id}">${esc(c.code)}</button>`).join('')}</div>`}
 
@@ -1359,7 +1368,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0203';
+const APP_BUILD=/*BUILD*/'2026.12.22-0233';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1627,6 +1636,7 @@ async function syncStart(fromSignIn){try{
  const got=await Platform.loadAll(KEYS);
  if(got){const cloud=norm(got);if(!isSample){const m=mergeState(cloud,S);S=m.S;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}if(m.push.length)save(...m.push);[...DIRTY].filter(k=>!m.push.includes(k)).forEach(k=>save(k))}else{S=cloud;DIRTY.clear();keepDirty()}isSample=false;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}render()}
  else if(!isSample){save(...KEYS)}
+ if(HOST==='self'&&Platform._migrate){save(...KEYS)}
  if(HOST==='self'&&Platform.signAll){await Platform.signAll();render()}
  SYNC_ERR=null;setSync(Platform.syncLabel);
 }catch(e){SYNC_ERR=e&&e.code?e:syncErr(e);setSync(SYNC_ERR.code==='offline'?'Saved on this device · will sync when online':'Sync problem · tap for details')}}
