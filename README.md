@@ -12,7 +12,7 @@ Personal learning hub for postgraduate study: courses, assignments, notes, flash
 Repository **Settings → Pages → Build and deployment**: Source **Deploy from a branch**, Branch **main**, folder **/ (root)** → Save.
 
 ### 2. Cloud sync (Supabase, same project as TALLYMARK)
-Run once in Supabase → **SQL Editor**:
+Run in Supabase → **SQL Editor** (safe to run again if you're not sure it ran):
 
 ```sql
 create table if not exists public.studyhub_docs (
@@ -23,6 +23,10 @@ create table if not exists public.studyhub_docs (
   primary key (user_id, key)
 );
 alter table public.studyhub_docs enable row level security;
+drop policy if exists "studyhub own select" on public.studyhub_docs;
+drop policy if exists "studyhub own insert" on public.studyhub_docs;
+drop policy if exists "studyhub own update" on public.studyhub_docs;
+drop policy if exists "studyhub own delete" on public.studyhub_docs;
 create policy "studyhub own select" on public.studyhub_docs for select using (auth.uid() = user_id);
 create policy "studyhub own insert" on public.studyhub_docs for insert with check (auth.uid() = user_id);
 create policy "studyhub own update" on public.studyhub_docs for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
@@ -30,6 +34,9 @@ create policy "studyhub own delete" on public.studyhub_docs for delete using (au
 
 -- private storage for PDFs (textbooks and papers)
 insert into storage.buckets (id, name, public) values ('studyhub-files', 'studyhub-files', false) on conflict (id) do nothing;
+drop policy if exists "studyhub files read" on storage.objects;
+drop policy if exists "studyhub files insert" on storage.objects;
+drop policy if exists "studyhub files delete" on storage.objects;
 create policy "studyhub files read" on storage.objects for select to authenticated using (bucket_id = 'studyhub-files' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "studyhub files insert" on storage.objects for insert to authenticated with check (bucket_id = 'studyhub-files' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "studyhub files delete" on storage.objects for delete to authenticated using (bucket_id = 'studyhub-files' and (storage.foldername(name))[1] = auth.uid()::text);

@@ -136,7 +136,7 @@ header.top .brand{min-height:44px}
 </head>
 <body>
 <header class="top">
- <div class="brand"><div><b>Study Hub</b><br><small id="sync">Saving on this device</small></div><button class="b hl" id="quick">+ Add</button></div>
+ <div class="brand"><div><b>Study Hub</b><br><small id="sync" role="button" tabindex="0" style="cursor:pointer" data-v="more">Saving on this device</small></div><button class="b hl" id="quick">+ Add</button></div>
  <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="app"><p class="mut">Loading your study hub…</p></main>
@@ -247,8 +247,10 @@ const PSelf={
  async signIn(email,pw){const sb=await this.sb();const{error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;return this.init()},
  async signUp(email,pw){const sb=await this.sb();const{data,error}=await sb.auth.signUp({email,password:pw});if(error)throw error;if(data&&data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length)return'exists';return data&&data.session?this.init():'confirm'},
  async signOut(){const sb=await this.sb();await sb.auth.signOut();this.ready=false;this._uid=null;this.email=''},
- async loadAll(keys){const sb=await this.sb();const{data,error}=await sb.from('studyhub_docs').select('key,d');if(error)throw error;const got={};let found=false;(data||[]).forEach(r=>{if(keys.includes(r.key)){got[r.key]=r.d;found=true}});await this.signAll();return found?got:null},
- async saveKey(k,val){const sb=await this.sb();const{error}=await sb.from('studyhub_docs').upsert({user_id:this._uid,key:k,d:val,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});if(error)throw error},
+ async loadAll(keys){const sb=await this.sb();const{data,error}=await sb.from('studyhub_docs').select('key,d');if(error)throw syncErr(error);const got={};let found=false;(data||[]).forEach(r=>{if(keys.includes(r.key)){got[r.key]=r.d;found=true}});await this.signAll();return found?got:null},
+ async saveKey(k,val){const sb=await this.sb();let{error}=await sb.from('studyhub_docs').upsert({user_id:this._uid,key:k,d:val,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});
+  if(error&&/JWT|token|expired/i.test(error.message||'')){try{await sb.auth.refreshSession()}catch(e){}({error}=await sb.from('studyhub_docs').upsert({user_id:this._uid,key:k,d:val,updated_at:new Date().toISOString()},{onConflict:'user_id,key'}))}
+  if(error)throw syncErr(error)},
  /* AI */
  key(){return lsGet('sh_gemini')},model(t){return lsGet('sh_model_'+t)||GEM_DEF[t]||GEM_DEF.default},
  hasAI(){return!!this.key()},
@@ -311,6 +313,42 @@ const PSelf={
  notify(title,body){try{new Notification(title,{body})}catch(e){}},
  enableOffline(){if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 };
+/* sync problems explained in plain words */
+const SETUP_SQL=`create table if not exists public.studyhub_docs (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  key text not null,
+  d jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table public.studyhub_docs enable row level security;
+drop policy if exists "studyhub own select" on public.studyhub_docs;
+drop policy if exists "studyhub own insert" on public.studyhub_docs;
+drop policy if exists "studyhub own update" on public.studyhub_docs;
+drop policy if exists "studyhub own delete" on public.studyhub_docs;
+create policy "studyhub own select" on public.studyhub_docs for select using (auth.uid() = user_id);
+create policy "studyhub own insert" on public.studyhub_docs for insert with check (auth.uid() = user_id);
+create policy "studyhub own update" on public.studyhub_docs for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "studyhub own delete" on public.studyhub_docs for delete using (auth.uid() = user_id);
+
+-- private storage for PDFs (textbooks and papers)
+insert into storage.buckets (id, name, public) values ('studyhub-files', 'studyhub-files', false) on conflict (id) do nothing;
+drop policy if exists "studyhub files read" on storage.objects;
+drop policy if exists "studyhub files insert" on storage.objects;
+drop policy if exists "studyhub files delete" on storage.objects;
+create policy "studyhub files read" on storage.objects for select to authenticated using (bucket_id = 'studyhub-files' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "studyhub files insert" on storage.objects for insert to authenticated with check (bucket_id = 'studyhub-files' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "studyhub files delete" on storage.objects for delete to authenticated using (bucket_id = 'studyhub-files' and (storage.foldername(name))[1] = auth.uid()::text);`;
+let SYNC_ERR=null;
+function syncErr(e){const m=String((e&&(e.message||e.details))||e||''),c=String(e&&e.code||'');
+ if(c==='PGRST205'||c==='42P01'||/could not find the table|does not exist|schema cache/i.test(m))return{code:'notable',message:m};
+ if(c==='42501'||/row-level security|permission denied/i.test(m))return{code:'policy',message:m};
+ if(/JWT|token|expired/i.test(m))return{code:'session',message:m};
+ if(/fetch|network|Failed to fetch|load failed/i.test(m))return{code:'offline',message:m};
+ return{code:'other',message:m}}
+const SYNC_HELP={notable:'Study Hub\'s storage table has not been created in Supabase yet. This is a one-time step: copy the setup code below, open your Supabase project → SQL Editor → New query, paste it and tap Run. Then tap Sync now.',
+ policy:'Supabase refused to save because the table\'s access rules are missing. Run the setup code below once in Supabase → SQL Editor, then tap Sync now.',
+ session:'Your sign-in has expired. Sign out and sign in again.',offline:'No connection to Supabase right now. Your work is saved on this device and will sync when you are back online.',other:'Supabase returned an error.'};
 const HOST=/*HOST*/'self';
 const Platform=HOST==='self'?PSelf:PClaude;
 
@@ -363,14 +401,14 @@ function save(...keys){
  if(!Platform.ready)return;
  keys.forEach(k=>{clearTimeout(timers[k]);timers[k]=setTimeout(()=>{timers[k]=null;pushKey(k)},700)});
 }
-async function pushKey(k){const v=VER[k];try{await Platform.saveKey(k,S[k]);if(VER[k]===v){DIRTY.delete(k);keepDirty()}setSync(Platform.syncLabel)}catch(e){setSync('Saved on this device · will sync when online')}}
+async function pushKey(k){const v=VER[k];try{await Platform.saveKey(k,S[k]);if(VER[k]===v){DIRTY.delete(k);keepDirty()}SYNC_ERR=null;setSync(Platform.syncLabel)}catch(e){SYNC_ERR=e&&e.code?e:syncErr(e);setSync(SYNC_ERR.code==='offline'?'Saved on this device · will sync when online':'Sync problem · tap for details')}}
 /* fetch changes made on other devices: on return to the app and every minute while open */
 let pulling=false,lastPull=0;
 async function pullSync(force){if(!Platform.ready||pulling||document.visibilityState==='hidden')return;if(!force&&Date.now()-lastPull<20000)return;pulling=true;lastPull=Date.now();
  try{[...DIRTY].forEach(k=>{if(!timers[k])pushKey(k)});
   const got=await Platform.loadAll(KEYS);if(got){let changed=false;KEYS.forEach(k=>{if(DIRTY.has(k)||!Array.isArray(got[k]))return;if(JSON.stringify(got[k])!==JSON.stringify(S[k])){S[k]=got[k];changed=true}});
    if(changed){try{localStorage.setItem('studyhub',JSON.stringify({...S,_sample:false}))}catch(e){}const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('#app').contains(a)))render();if(force)toast('Updated from your other devices')}}
-  setSync(Platform.syncLabel)}catch(e){}finally{pulling=false}}
+  SYNC_ERR=null;setSync(Platform.syncLabel)}catch(e){SYNC_ERR=e&&e.code?e:syncErr(e);setSync(SYNC_ERR.code==='offline'?'Saved on this device · will sync when online':'Sync problem · tap for details')}finally{pulling=false}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullSync(false)});
 window.addEventListener('focus',()=>pullSync(false));window.addEventListener('online',()=>pullSync(true));
 setInterval(()=>pullSync(false),60000);
@@ -1129,7 +1167,7 @@ const _more=R.more;R.more=function(){if(HOST!=='self')return _more();const P=Pla
  `<p class="mut sm">Sign in to keep your work in the cloud and use it on your phone and computer. You can use the same email and password as TALLYMARK. Without signing in, everything stays on this device.</p>
  <form id="stauth"><label for="st_e">Email</label><input id="st_e" name="e" type="email" autocomplete="email" required><label for="st_p">Password</label><input id="st_p" name="p" type="password" autocomplete="current-password" required minlength="6">
  <div class="row" style="margin-top:12px"><button class="b pri" name="go" value="in" ${T.busy?'disabled':''}>${T.busy==='in'?'<span class="spin"></span>':'Sign in'}</button><button class="b" name="go" value="up" ${T.busy?'disabled':''}>${T.busy==='up'?'<span class="spin"></span>':'Create account'}</button></div></form>`}
- ${T.msg?`<p class="warn" style="margin-top:10px">${esc(T.msg)}</p>`:''}</div>
+ ${T.msg?`<p class="warn" style="margin-top:10px">${esc(T.msg)}</p>`:''}${P.ready&&SYNC_ERR?`<div class="warn" style="margin-top:12px"><b>Sync problem.</b> ${esc(SYNC_HELP[SYNC_ERR.code]||SYNC_HELP.other)}${SYNC_ERR.code==='notable'||SYNC_ERR.code==='policy'?`<div class="row" style="margin-top:10px"><button class="b pri" data-act="stsql">Copy setup code</button><a class="b" style="display:inline-flex;align-items:center;text-decoration:none" href="https://supabase.com/dashboard/project/pzpebnbnuqfoyvdxsikt/sql/new" target="_blank" rel="noopener">Open Supabase SQL Editor ↗</a></div>`:''}<p class="sm mut" style="margin:8px 0 0">Details: ${esc(String(SYNC_ERR.message||'').slice(0,200))}</p></div>`:''}</div>
  <div class="card"><h2>AI (Google Gemini)</h2><p class="mut sm">The tutor, quizzes, dissertation tools and other AI features use your own Gemini key. Get a free one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. It's stored only on this device.</p>
  <form id="stkey"><label for="st_k">Gemini API key</label><input id="st_k" name="k" type="password" autocomplete="off" value="${esc(lsGet('sh_gemini'))}" placeholder="Paste your key">
  <div class="row" style="margin-top:10px"><button class="b pri">Save key</button><button type="button" class="b" data-act="sttest" ${T.busy==='test'?'disabled':''}>${T.busy==='test'?'<span class="spin"></span>':'Test it'}</button></div></form>
@@ -1150,6 +1188,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   case'stsync':setSync('Syncing…');[...DIRTY].forEach(k=>pushKey(k));setTimeout(()=>pullSync(true),1500);return toast('Syncing your work');
   case'sttest':{const k=$('#st_k');if(k&&k.value.trim())lsSet('sh_gemini',k.value.trim());if(!Platform.hasAI())return toast('Paste your key first');T.busy='test';render();
    try{const r=await Platform.ai('Reply with exactly: Study Hub is connected.',{tier:'quick'});toast(r.trim().slice(0,60)||'Connected')}catch(x){toast(aiErr(x))}T.busy='';return render()}
+  case'stsql':return copyT(SETUP_SQL,'Setup code copied. Paste it in Supabase → SQL Editor and tap Run.');
   case'stmodels':try{T.models=await Platform.listModels();render()}catch(x){toast(aiErr(x))}return;
  }});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.model){lsSet('sh_model_'+t.dataset.model,t.value.trim());toast('Model saved')}if(t.dataset.yt){lsSet('sh_yt',t.value.trim());toast('YouTube key saved')}});
@@ -1320,7 +1359,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0153';
+const APP_BUILD=/*BUILD*/'2026.12.22-0158';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1377,7 +1416,7 @@ R.home=function(){const t=today(),nt=nextTopic(),allT=S.courses.reduce((a,c)=>a+
   hero=`<div class="hero2"><div class="sp"><span class="kick">Continue learning · ${esc(c.code)}</span><h2>${esc(topicName(nt.m.title))}</h2><p>${esc(c.name)} · ${esc((nt.m.title.match(/^Week \d+/)||['Topic'])[0])} of ${c.modules.length}</p>
   <div class="row" style="margin-top:14px"><button class="b hl" data-study="${c.id}|${nt.m.id}">${ico('play',18)} ${ls?'Continue lesson':'Start lesson'}</button><button class="b ghost" data-co="${c.id}">Module</button></div></div><div class="ringw">${ring(cp,'#ffd23f',78)}<span>module</span></div></div>`}
  else hero=S.courses.length?`<div class="hero2"><div class="sp"><span class="kick">All caught up</span><h2>Every topic is ticked off</h2><p>Review your flashcards or take a quiz to keep it fresh.</p></div></div>`:`<div class="hero2"><div class="sp"><span class="kick">Welcome</span><h2>Set up your learning</h2><p>Load the MSc programme or add your own courses.</p><div class="row" style="margin-top:14px"><button class="b hl" data-v="courses">Get started</button></div></div></div>`;
-const warn=HOST==='self'&&!Platform.ready&&!isSample?`<div class="card" style="margin-bottom:14px;border:2px solid #e8a400;background:light-dark(#fff6d6,#2a2814)"><b>Your work is only saved on this device.</b><p class="sm" style="margin:4px 0 10px">If the app is deleted or the phone is lost, it's gone. Sign in once and everything is backed up and shared with your other devices.</p><button class="b pri" data-v="more">Sign in to back up</button></div>`:'';
+const warn=HOST==='self'&&Platform.ready&&SYNC_ERR&&SYNC_ERR.code!=='offline'?`<div class="card" style="margin-bottom:14px;border:2px solid #c22a2a;background:light-dark(#fff0f0,#2a1414)"><b>Your work is not syncing.</b><p class="sm" style="margin:4px 0 10px">${esc(SYNC_HELP[SYNC_ERR.code]||SYNC_HELP.other)}</p><button class="b pri" data-v="more">Fix sync</button></div>`:HOST==='self'&&!Platform.ready&&!isSample?`<div class="card" style="margin-bottom:14px;border:2px solid #e8a400;background:light-dark(#fff6d6,#2a2814)"><b>Your work is only saved on this device.</b><p class="sm" style="margin:4px 0 10px">If the app is deleted or the phone is lost, it's gone. Sign in once and everything is backed up and shared with your other devices.</p><button class="b pri" data-v="more">Sign in to back up</button></div>`:'';
  return warn+`<p class="sm mut" style="margin:0 0 10px">${hi} · ${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p>${hero}
  ${allT?`<div class="card prog"><div class="row"><b>Programme progress</b><span class="sp"></span><span class="sm mut">${doneT} of ${allT} topics</span></div><div class="bar" style="height:12px"><i style="width:${pct(doneT,allT)}%;background:var(--brand)"></i></div></div>`:''}
  <div class="statrow"><button class="st" data-v="timer"><b>${(mins/60).toFixed(1)}</b><span>hours this week</span></button><button class="st" data-v="timer"><b>${streak()}</b><span>day streak</span></button><button class="st" data-v="cards"><b>${dueCards().length}</b><span>cards due</span></button><button class="st" data-v="tasks"><b>${open.length?Math.max(0,diff(open[0].due,t)):'—'}</b><span>${open.length?'days to next due':'nothing due'}</span></button></div>
@@ -1589,8 +1628,8 @@ async function syncStart(fromSignIn){try{
  if(got){const cloud=norm(got);if(!isSample){const m=mergeState(cloud,S);S=m.S;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}if(m.push.length)save(...m.push);[...DIRTY].filter(k=>!m.push.includes(k)).forEach(k=>save(k))}else{S=cloud;DIRTY.clear();keepDirty()}isSample=false;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}render()}
  else if(!isSample){save(...KEYS)}
  if(HOST==='self'&&Platform.signAll){await Platform.signAll();render()}
- setSync(Platform.syncLabel);
-}catch(e){setSync('Saved on this device · sync failed')}}
+ SYNC_ERR=null;setSync(Platform.syncLabel);
+}catch(e){SYNC_ERR=e&&e.code?e:syncErr(e);setSync(SYNC_ERR.code==='offline'?'Saved on this device · will sync when online':'Sync problem · tap for details')}}
 syncStart();Platform.enableOffline();
 }
 </script>
