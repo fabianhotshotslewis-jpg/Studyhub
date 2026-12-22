@@ -1303,7 +1303,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0113';
+const APP_BUILD=/*BUILD*/'2026.12.22-0120';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1360,7 +1360,8 @@ R.home=function(){const t=today(),nt=nextTopic(),allT=S.courses.reduce((a,c)=>a+
   hero=`<div class="hero2"><div class="sp"><span class="kick">Continue learning · ${esc(c.code)}</span><h2>${esc(topicName(nt.m.title))}</h2><p>${esc(c.name)} · ${esc((nt.m.title.match(/^Week \d+/)||['Topic'])[0])} of ${c.modules.length}</p>
   <div class="row" style="margin-top:14px"><button class="b hl" data-study="${c.id}|${nt.m.id}">${ico('play',18)} ${ls?'Continue lesson':'Start lesson'}</button><button class="b ghost" data-co="${c.id}">Module</button></div></div><div class="ringw">${ring(cp,'#ffd23f',78)}<span>module</span></div></div>`}
  else hero=S.courses.length?`<div class="hero2"><div class="sp"><span class="kick">All caught up</span><h2>Every topic is ticked off</h2><p>Review your flashcards or take a quiz to keep it fresh.</p></div></div>`:`<div class="hero2"><div class="sp"><span class="kick">Welcome</span><h2>Set up your learning</h2><p>Load the MSc programme or add your own courses.</p><div class="row" style="margin-top:14px"><button class="b hl" data-v="courses">Get started</button></div></div></div>`;
- return`<p class="sm mut" style="margin:0 0 10px">${hi} · ${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p>${hero}
+const warn=HOST==='self'&&!Platform.ready&&!isSample?`<div class="card" style="margin-bottom:14px;border:2px solid #e8a400;background:light-dark(#fff6d6,#2a2814)"><b>Your work is only saved on this device.</b><p class="sm" style="margin:4px 0 10px">If the app is deleted or the phone is lost, it's gone. Sign in once and everything is backed up and shared with your other devices.</p><button class="b pri" data-v="more">Sign in to back up</button></div>`:'';
+ return warn+`<p class="sm mut" style="margin:0 0 10px">${hi} · ${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</p>${hero}
  ${allT?`<div class="card prog"><div class="row"><b>Programme progress</b><span class="sp"></span><span class="sm mut">${doneT} of ${allT} topics</span></div><div class="bar" style="height:12px"><i style="width:${pct(doneT,allT)}%;background:var(--brand)"></i></div></div>`:''}
  <div class="statrow"><button class="st" data-v="timer"><b>${(mins/60).toFixed(1)}</b><span>hours this week</span></button><button class="st" data-v="timer"><b>${streak()}</b><span>day streak</span></button><button class="st" data-v="cards"><b>${dueCards().length}</b><span>cards due</span></button><button class="st" data-v="tasks"><b>${open.length?Math.max(0,diff(open[0].due,t)):'—'}</b><span>${open.length?'days to next due':'nothing due'}</span></button></div>
  <div class="grid" style="margin-top:16px">
@@ -1551,12 +1552,24 @@ $('#quick').addEventListener('click',()=>view==='course'?openForm('task'):view==
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.some(x=>x[0]===v)&&v!==view){view=v;render()}});
 render();
 
+/* combine this device's work with the account copy, so nothing on either side is lost */
+function mergeState(cloud,local){const out={},push=[];
+ KEYS.forEach(k=>{const a=cloud[k]||[],b=local[k]||[];
+  if(k==='settings'){out[k]=a.length?a:b;if(!a.length&&b.length)push.push(k);return}
+  const byId=new Map(a.map(x=>[x.id,x]));let changed=false;const res=a.slice();
+  b.forEach(x=>{if(!x||!x.id)return;const c=byId.get(x.id);
+   if(!c){res.push(x);changed=true;return}
+   if(k==='courses'){const ids=new Set((c.modules||[]).map(m=>m.id));(x.modules||[]).forEach(m=>{const cm=(c.modules||[]).find(y=>y.id===m.id);if(!cm){c.modules.push(m);changed=true}else if(m.done&&!cm.done){cm.done=true;changed=true}})}
+   if(k==='lessons'){const hs=new Set((c.hl||[]).map(h=>h.s+'|'+h.t));(x.hl||[]).forEach(h=>{if(!hs.has(h.s+'|'+h.t)){c.hl=c.hl||[];c.hl.push(h);changed=true}})}
+   if(k==='cards'&&x.next>c.next){c.box=x.box;c.next=x.next;changed=true}});
+  out[k]=res;if(changed)push.push(k)});
+ return{S:norm(out),push}}
 /* account sync */
 async function syncStart(fromSignIn){try{
  if(!await Platform.init()){setSync(HOST==='self'?'Saved on this device · sign in to sync':'Saving on this device');return}
  setSync('Syncing…');
  const got=await Platform.loadAll(KEYS);
- if(got){S=norm(got);isSample=false;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}render()}
+ if(got){const cloud=norm(got);if(!isSample){const m=mergeState(cloud,S);S=m.S;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}if(m.push.length)save(...m.push)}else S=cloud;isSample=false;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}render()}
  else if(!isSample){save(...KEYS)}
  if(HOST==='self'&&Platform.signAll){await Platform.signAll();render()}
  setSync(Platform.syncLabel);
