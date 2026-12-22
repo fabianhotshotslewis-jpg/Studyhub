@@ -353,14 +353,27 @@ function norm(o){const s={};KEYS.forEach(k=>s[k]=Array.isArray(o&&o[k])?o[k]:[])
 const local=loadLocal();
 if(local){S=norm(local);isSample=!!local._sample}else{S=norm(sample());isSample=true}
 
+/* DIRTY: parts changed on this device and not yet confirmed in the account (kept across restarts) */
+const DIRTY=new Set((()=>{try{return JSON.parse(localStorage.getItem('sh_dirty')||'[]')}catch(e){return[]}})()),VER={};
+const keepDirty=()=>{try{localStorage.setItem('sh_dirty',JSON.stringify([...DIRTY]))}catch(e){}};
 function save(...keys){
  if(isSample&&keys.length){isSample=false}
  try{localStorage.setItem('studyhub',JSON.stringify({...S,_sample:isSample}))}catch(e){}
+ keys.forEach(k=>{DIRTY.add(k);VER[k]=(VER[k]||0)+1});keepDirty();
  if(!Platform.ready)return;
- keys.forEach(k=>{clearTimeout(timers[k]);timers[k]=setTimeout(async()=>{
-  try{await Platform.saveKey(k,S[k]);setSync(Platform.syncLabel)}
-  catch(e){setSync('Saved on this device only')}},700)});
+ keys.forEach(k=>{clearTimeout(timers[k]);timers[k]=setTimeout(()=>{timers[k]=null;pushKey(k)},700)});
 }
+async function pushKey(k){const v=VER[k];try{await Platform.saveKey(k,S[k]);if(VER[k]===v){DIRTY.delete(k);keepDirty()}setSync(Platform.syncLabel)}catch(e){setSync('Saved on this device · will sync when online')}}
+/* fetch changes made on other devices: on return to the app and every minute while open */
+let pulling=false,lastPull=0;
+async function pullSync(force){if(!Platform.ready||pulling||document.visibilityState==='hidden')return;if(!force&&Date.now()-lastPull<20000)return;pulling=true;lastPull=Date.now();
+ try{[...DIRTY].forEach(k=>{if(!timers[k])pushKey(k)});
+  const got=await Platform.loadAll(KEYS);if(got){let changed=false;KEYS.forEach(k=>{if(DIRTY.has(k)||!Array.isArray(got[k]))return;if(JSON.stringify(got[k])!==JSON.stringify(S[k])){S[k]=got[k];changed=true}});
+   if(changed){try{localStorage.setItem('studyhub',JSON.stringify({...S,_sample:false}))}catch(e){}const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('#app').contains(a)))render();if(force)toast('Updated from your other devices')}}
+  setSync(Platform.syncLabel)}catch(e){}finally{pulling=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullSync(false)});
+window.addEventListener('focus',()=>pullSync(false));window.addEventListener('online',()=>pullSync(true));
+setInterval(()=>pullSync(false),60000);
 function setSync(t){$('#sync').textContent=t}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,Math.max(1800,String(t).length*55))}
 
@@ -1134,7 +1147,7 @@ document.addEventListener('submit',async e=>{const id=e.target.id;if(id!=='staut
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||HOST!=='self')return;const T=R.ST;
  switch(t.dataset.act){
   case'stout':await Platform.signOut();setSync('Saved on this device');render();return toast('Signed out. Your work stays on this device.');
-  case'stsync':setSync('Syncing…');save(...KEYS);return toast('Syncing your work');
+  case'stsync':setSync('Syncing…');[...DIRTY].forEach(k=>pushKey(k));setTimeout(()=>pullSync(true),1500);return toast('Syncing your work');
   case'sttest':{const k=$('#st_k');if(k&&k.value.trim())lsSet('sh_gemini',k.value.trim());if(!Platform.hasAI())return toast('Paste your key first');T.busy='test';render();
    try{const r=await Platform.ai('Reply with exactly: Study Hub is connected.',{tier:'quick'});toast(r.trim().slice(0,60)||'Connected')}catch(x){toast(aiErr(x))}T.busy='';return render()}
   case'stmodels':try{T.models=await Platform.listModels();render()}catch(x){toast(aiErr(x))}return;
@@ -1307,7 +1320,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0146';
+const APP_BUILD=/*BUILD*/'2026.12.22-0153';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1573,7 +1586,7 @@ async function syncStart(fromSignIn){try{
  if(!await Platform.init()){setSync(HOST==='self'?'Saved on this device · sign in to sync':'Saving on this device');return}
  setSync('Syncing…');
  const got=await Platform.loadAll(KEYS);
- if(got){const cloud=norm(got);if(!isSample){const m=mergeState(cloud,S);S=m.S;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}if(m.push.length)save(...m.push)}else S=cloud;isSample=false;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}render()}
+ if(got){const cloud=norm(got);if(!isSample){const m=mergeState(cloud,S);S=m.S;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}if(m.push.length)save(...m.push);[...DIRTY].filter(k=>!m.push.includes(k)).forEach(k=>save(k))}else{S=cloud;DIRTY.clear();keepDirty()}isSample=false;try{localStorage.setItem('studyhub',JSON.stringify(S))}catch(x){}render()}
  else if(!isSample){save(...KEYS)}
  if(HOST==='self'&&Platform.signAll){await Platform.signAll();render()}
  setSync(Platform.syncLabel);
