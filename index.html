@@ -438,7 +438,7 @@ function _oldTabs(){const g=grp(view);lastIn[g[0]]=view;$('#tabs').innerHTML=GRO
 function _oldSub(){const g=grp(view);if(g[1].length<2)return'';const L=Object.fromEntries(VIEWS);return`<div class="seg subnav" role="group" aria-label="${g[0]}">${g[1].filter(v=>!['lesson','reader'].includes(v)||view===v).map(v=>`<button data-v="${v}" aria-pressed="${v===view}">${L[v]}</button>`).join('')}</div>`}
 function go(v){view=v;history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 
-function render(){renderTabs();const f=R[view]||R.home;$('#app').innerHTML=subnav()+(isSample?`<p class="sm mut" style="margin:0 0 12px">Showing sample content so you can see how it works — edit it or clear it under Backup.</p>`:'')+f();if(view==='map')drawMap();if(view==='reader')rdDraw();if(typeof plBar==='function')plBar()}
+function render(){renderTabs();const f=R[view]||R.home;$('#app').innerHTML=subnav()+(isSample?`<p class="sm mut" style="margin:0 0 12px">Showing sample content so you can see how it works — edit it or clear it under Backup.</p>`:'')+f();if(view==='more'&&!devVoices.length&&!render._vl){render._vl=1;loadDevVoices().then(()=>{if(view==='more')render()})}if(view==='map')drawMap();if(view==='reader')rdDraw();if(typeof plBar==='function')plBar()}
 
 const R={
 home(){
@@ -1170,7 +1170,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='progform')return;e.prev
 
 /* ---------- self-hosted settings: account, AI key ---------- */
 R.ST={busy:'',models:[],msg:''};
-const _more=R.more;R.more=function(){if(HOST!=='self')return _more();const P=Platform,T=R.ST;
+const _more=R.more;R.more=function(){if(HOST!=='self')return _more().replace('<div class="grid" style="margin-top:16px">','<div class="grid" style="margin-top:16px">'+voiceCard());const P=Platform,T=R.ST;
  return`<h1>Backup &amp; settings</h1><div class="grid" style="margin-top:16px">
  <div class="card"><h2>Account &amp; sync</h2>${P.ready?`<p>Signed in as <b>${esc(P.email)}</b>. Your work syncs between your phone and computer.</p><div class="row"><button class="b" data-act="stsync">Sync now</button><button class="b dng" data-act="stout">Sign out</button></div>`:
  `<p class="mut sm">Sign in to keep your work in the cloud and use it on your phone and computer. You can use the same email and password as TALLYMARK. Without signing in, everything stays on this device.</p>
@@ -1184,6 +1184,7 @@ const _more=R.more;R.more=function(){if(HOST!=='self')return _more();const P=Pla
  ${[['quick','Quick tasks'],['default','Everyday tasks'],['complex','Big tasks (plans, synthesis, feedback)']].map(([t,l])=>`<label for="stm_${t}">${l}</label><input id="stm_${t}" data-model="${t}" list="stml" value="${esc(P.model(t))}">`).join('')}
  <datalist id="stml">${T.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><button class="b" data-act="stmodels" style="margin-top:10px">${T.models.length?T.models.length+' models found':'Load the models my key can use'}</button></details>
  <label for="st_y" style="margin-top:14px">YouTube key (optional, shows real videos in Media)</label><input id="st_y" data-yt="1" type="password" autocomplete="off" value="${esc(lsGet('sh_yt'))}" placeholder="YouTube Data API key"></div>
+ ${voiceCard()}
  <div class="card"><h2>App version</h2><p class="mut sm">Version ${esc(APP_BUILD)}. Study Hub checks for updates when you open it and shows an Update now button when there's a new version.</p><button class="b" data-act="updcheck">Check for updates</button></div>
  </div>`+_more().replace(/^<h1>[^<]*<\/h1>/,'')};
 document.addEventListener('submit',async e=>{const id=e.target.id;if(id!=='stauth'&&id!=='stkey')return;e.preventDefault();const f=new FormData(e.target),T=R.ST;
@@ -1234,7 +1235,7 @@ R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?l
  <p class="sm mut" style="margin:14px 0 4px">${esc(c?c.code+' · '+c.name:(ls.ccode||'')+' '+(ls.cname||''))}${m?' · '+esc((m.title.match(/^Week \d+/)||['Topic'])[0]):''}</p><h1>${esc(title)}</h1>`;
  if(!d)return head+(L.busy==='gen'?`<div class="card" style="margin-top:16px;text-align:center;padding:40px 18px"><span class="spin" style="width:28px;height:28px"></span><p>Researching and writing an in-depth lesson. This takes about 2–4 minutes; you can keep using the app.</p><p class="sm mut" id="lsprog">${esc(L.prog||'')}</p></div>`:`${aiOff()}<div class="card" style="margin-top:16px"><p>No lesson for this topic yet.</p>${B2('lsgen',false,'Write this lesson',undefined,!Platform.hasAI())}</div>`);
  const books=lessonBooks(d),old=S.lessons.filter(x=>x.mid===ls.mid&&x.old&&x.mid);
- return head+`<div class="row" style="margin-top:10px"><button class="b hl" data-act="listen" style="display:inline-flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg> ${PL.lid===ls.id?'Listening':ls.listen?'Resume listening':'Listen to this lesson'}</button></div><p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · select any text to highlight it</p>
+ return head+`<div class="row" style="margin-top:10px"><button class="b hl" data-act="listen" style="display:inline-flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg> ${PL.lid===ls.id?'Listening':ls.listen?'Resume listening':'Listen to this lesson'}</button><button class="lnk" data-v="more">Change voice</button></div><p class="sm mut">${esc(d.time||'About 2 hours')} · written ${fmt(ls.date)} · select any text to highlight it</p>
  <div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end you'll be able to</h2><ul style="margin:8px 0 0">${(d.objectives||[]).map(o=>`<li>${esc(o)}</li>`).join('')}</ul></div>
  ${d.overview?`<p style="font-size:17px;margin-top:16px;white-space:pre-wrap" data-hsec="ov">${hlBody(ls,'ov',d.overview)}</p>`:''}
  ${(d.sections||[]).map((s,k)=>`<div class="card" style="margin-top:12px"><h2>${esc(s.heading)}</h2><div class="note-body" style="margin-top:8px;line-height:1.7" data-hsec="s${k}">${hlBody(ls,'s'+k,s.body)}</div>${(s.sources||[]).length?`<details style="margin-top:8px"><summary class="sm mut" style="cursor:pointer">Web sources checked (${s.sources.length})</summary><ul class="sm">${s.sources.filter(x=>/^https:/.test(x.url)).map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ul></details>`:''}</div>`).join('')}
@@ -1368,7 +1369,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0233';
+const APP_BUILD=/*BUILD*/'2026.12.22-0313';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1463,6 +1464,23 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-co],[data-
  if(t.dataset.co){R.CO.id=t.dataset.co;return go('course')}
  const[c,m]=t.dataset.modT.split('|'),mod=S.courses.find(x=>x.id===c).modules.find(x=>x.id===m);mod.done=!mod.done;save('courses');render()});
 
+/* ---------- voice settings ---------- */
+const GEM_VOICES=[['Kore','Kore — firm, clear (female)'],['Aoede','Aoede — warm, easy (female)'],['Leda','Leda — youthful (female)'],['Charon','Charon — informative (male)'],['Orus','Orus — firm (male)'],['Puck','Puck — upbeat (male)'],['Fenrir','Fenrir — lively (male)']];
+let devVoices=[];
+async function loadDevVoices(){devVoices=[];try{const n=nativeTTS();if(n&&n.getSupportedVoices){const r=await n.getSupportedVoices();devVoices=(r.voices||[]).map((v,i)=>({id:String(i),name:(v.name||v.voiceURI||'Voice '+(i+1))+(v.lang?' · '+v.lang:''),lang:v.lang||''})).filter(v=>/^en/i.test(v.lang));return}}catch(e){}
+ if('speechSynthesis' in window){let vs=speechSynthesis.getVoices();if(!vs.length){await new Promise(o=>{speechSynthesis.onvoiceschanged=o;setTimeout(o,1200)});vs=speechSynthesis.getVoices()}devVoices=vs.filter(v=>/^en/i.test(v.lang)).map(v=>({id:v.name,name:v.name.replace(/^Microsoft /,'')+' · '+v.lang}))}}
+function voiceCard(){const src=lsGet('sh_voice_src')||'auto',gem=HOST==='self',isNat=!!nativeTTS();
+ return`<div class="card"><h2>Read-aloud voice</h2><p class="mut sm">Choose how lessons sound when you tap Listen. Tap Preview to hear a voice first.</p>
+ ${HOST==='claude'?`<label for="vc_c">Claude voice</label><select id="vc_c">${[['buttery','Buttery'],['airy','Airy'],['glassy','Glassy'],['rounded','Rounded']].map(([v,l])=>`<option value="${v}" ${(lsGet('sh_claude_voice')||'buttery')===v?'selected':''}>${l}</option>`).join('')}</select>`:''}
+ ${gem?`<div class="seg" style="margin-top:10px">${[['auto','This device'],['gemini','Gemini natural voice']].map(([v,l])=>`<button data-vsrc="${v}" aria-pressed="${(src==='gemini'?'gemini':'auto')===v}">${l}</button>`).join('')}</div>
+ ${src==='gemini'?`<label for="vc_g">Gemini voice</label><select id="vc_g">${GEM_VOICES.map(([v,l])=>`<option value="${v}" ${(lsGet('sh_gem_voice')||'Kore')===v?'selected':''}>${l}</option>`).join('')}</select><p class="sm mut" style="margin:6px 0 0">Sounds like a real person. Uses your Gemini key; each part takes a few seconds to prepare, and Google's free allowance for voice is small.</p>`:''}`:''}
+ ${src!=='gemini'?`<label for="vc_d">${isNat?'Phone voice':'Device voice'}</label><select id="vc_d"><option value="">Best available</option>${devVoices.map(v=>`<option value="${esc(v.id)}" ${(isNat?lsGet('sh_voice_idx'):lsGet('sh_voice_name'))===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select>${window.shDesktop?'<p class="sm mut" style="margin:6px 0 0">Windows\' built-in voices sound robotic. For a natural voice, choose Gemini above.</p>':''}`:''}
+ <div class="row" style="margin-top:12px"><button class="b pri" data-act="vcprev">Preview</button></div></div>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-vsrc],[data-act="vcprev"]');if(!t)return;
+ if(t.dataset.vsrc){lsSet('sh_voice_src',t.dataset.vsrc==='auto'?'':t.dataset.vsrc);Speech.eng=null;if(t.dataset.vsrc==='gemini'&&!Platform.hasAI())toast('Add your Gemini key above first.');return render()}
+ GemVoice.unlock();Speech.stop();Speech.eng=null;const eng=await Speech.init();if(!eng)return toast(Speech.why());toast(eng==='gemini'?'Preparing the Gemini voice…':'Playing preview');
+ try{await Speech.say('Welcome to your lesson. Critical path analysis shows which activities control the finish date of your project.')}catch(x){if(x&&x.code!=='stopped')toast(aiErr(x))}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='vc_d'){if(nativeTTS())lsSet('sh_voice_idx',t.value);else lsSet('sh_voice_name',t.value);Speech.eng=null}if(t.id==='vc_g'){lsSet('sh_gem_voice',t.value);Speech.eng=null}if(t.id==='vc_c'){lsSet('sh_claude_voice',t.value)}});
 /* ---------- listen: lessons read aloud ---------- */
 /* phone voice in the Android app: works whichever way the app exposes the plugin */
 function nativeTTS(){const C=window.Capacitor;if(!C)return null;
@@ -1476,27 +1494,29 @@ function nativeTTS(){const C=window.Capacitor;if(!C)return null;
 const GemVoice={ctx:null,src:null,model:'',cache:new Map(),
  unlock(){try{if(!this.ctx){const A=window.AudioContext||window.webkitAudioContext;if(A)this.ctx=new A()}if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume()}catch(e){}},
  async pick(){if(this.model)return this.model;const saved=lsGet('sh_ttsmodel');if(saved)return this.model=saved;let ms=[];try{ms=await Platform.listModels()}catch(e){}const t=ms.filter(m=>/tts/i.test(m));this.model=t.find(m=>/flash/i.test(m))||t[0]||'gemini-2.5-flash-preview-tts';return this.model},
- fetch(text){if(this.cache.has(text))return this.cache.get(text);const pr=(async()=>{const model=await this.pick();
-  const r=await Platform._post(model,{contents:[{role:'user',parts:[{text:'Read the following aloud clearly, at a steady lecturing pace:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}},false);
+ fetch(text0){const text=text0,ck=(lsGet('sh_gem_voice')||'Kore')+'|'+text0;if(this.cache.has(ck))return this.cache.get(ck);const pr=(async()=>{const model=await this.pick();
+  const r=await Platform._post(model,{contents:[{role:'user',parts:[{text:'Read the following aloud clearly, at a steady lecturing pace:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:lsGet('sh_gem_voice')||'Kore'}}}}},false);
   const j=await r.json(),part=(((j.candidates||[])[0]||{}).content||{}).parts||[],inl=(part.find(x=>x.inlineData||x.inline_data)||{});const d=inl.inlineData||inl.inline_data;if(!d||!d.data)throw{code:'failed'};
   const rate=+((String(d.mimeType||d.mime_type||'').match(/rate=(\d+)/)||[])[1]||24000),bin=atob(d.data),n=bin.length>>1,f=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}return{f,rate}})();
-  this.cache.set(text,pr);pr.catch(()=>this.cache.delete(text));if(this.cache.size>8)this.cache.delete(this.cache.keys().next().value);return pr},
+  this.cache.set(ck,pr);pr.catch(()=>this.cache.delete(ck));if(this.cache.size>8)this.cache.delete(this.cache.keys().next().value);return pr},
  async say(text,rate){this.unlock();const{f,rate:sr}=await this.fetch(text);if(!this.ctx)throw{code:'failed'};const buf=this.ctx.createBuffer(1,f.length,sr);buf.copyToChannel(f,0);
   return new Promise((ok,no)=>{const s=this.ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(this.ctx.destination);s.onended=()=>{if(this.src===s){this.src=null;ok()}else no({code:'stopped'})};this.src=s;s.start()})},
  stop(){const s=this.src;this.src=null;try{s&&s.stop()}catch(e){}}};
 const Speech={eng:null,ct:null,nat:null,rate:+(lsGet('sh_rate')||1),
  async init(){if(this.eng)return this.eng;
   if(HOST==='claude'&&window.claude&&window.claude.use){try{this.ct=await window.claude.use('tts')}catch(e){}if(this.ct)return this.eng='claude'}
+  const src=lsGet('sh_voice_src')||'auto',gemOK=HOST==='self'&&Platform.hasAI()&&(window.AudioContext||window.webkitAudioContext);
+  if(src==='gemini'&&gemOK)return this.eng='gemini';
   this.nat=nativeTTS();if(this.nat)return this.eng='native';
   if(!window.Capacitor&&'speechSynthesis' in window&&window.SpeechSynthesisUtterance)return this.eng='web';
   if(HOST==='self'&&Platform.hasAI()&&(window.AudioContext||window.webkitAudioContext))return this.eng='gemini';return null},
  why(){return window.Capacitor?(HOST==='self'?'Read-aloud needs either the newest Study Hub APK (download StudyHub.apk from the newest "Study Hub Android build" on your GitHub Releases page and install it over this one) or your Gemini key in More → Settings & backup.':'Read-aloud is not available here.'):'Read-aloud is not supported on this device or browser.'+(HOST==='self'?' Add your Gemini key in More → Settings & backup to have Gemini read lessons aloud.':'')},
  max(){return this.eng==='web'?220:this.eng==='gemini'?1600:1400},
  say(text){const r=this.rate;
-  if(this.eng==='claude')return this.ct.speak(text,{rate:Math.max(.7,Math.min(1.5,r)),language:'en'});
-  if(this.eng==='native')return this.nat.speak({text,lang:'en-US',rate:r,pitch:1,volume:1,category:'playback'});
+  if(this.eng==='claude')return this.ct.speak(text,{rate:Math.max(.7,Math.min(1.5,r)),language:'en',voice:lsGet('sh_claude_voice')||'buttery'});
+  if(this.eng==='native'){const o={text,lang:'en-US',rate:r,pitch:1,volume:1,category:'playback'},vi=lsGet('sh_voice_idx');if(vi!=='')o.voice=+vi;return this.nat.speak(o)}
   if(this.eng==='gemini')return GemVoice.say(text,r);
-  return new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(text);u.rate=r;u.lang='en-US';const vs=speechSynthesis.getVoices(),v=vs.find(x=>/en[-_](GB|US)/i.test(x.lang)&&/natural|google|neural|online/i.test(x.name))||vs.find(x=>/^en/i.test(x.lang));if(v)u.voice=v;u.onend=()=>ok();u.onerror=e=>(e.error==='interrupted'||e.error==='canceled')?no({code:'stopped'}):ok();speechSynthesis.speak(u)})},
+  return new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(text);u.rate=r;u.lang='en-US';const vs=speechSynthesis.getVoices(),want=lsGet('sh_voice_name'),v=(want&&vs.find(x=>x.name===want))||vs.find(x=>/en[-_](GB|US)/i.test(x.lang)&&/natural|google|neural|online/i.test(x.name))||vs.find(x=>/^en/i.test(x.lang));if(v){try{u.voice=v}catch(e){}}u.onend=()=>ok();u.onerror=e=>(e.error==='interrupted'||e.error==='canceled')?no({code:'stopped'}):ok();speechSynthesis.speak(u)})},
  prefetch(text){if(this.eng==='gemini'&&text)GemVoice.fetch(text).catch(()=>{})},
  stop(){try{if(this.eng==='claude')this.ct.stop();else if(this.eng==='gemini')GemVoice.stop();else if(this.eng==='native')this.nat.stop();else if(this.eng==='web')speechSynthesis.cancel()}catch(e){}}};
 const PL={lid:'',q:[],i:0,on:false,tok:0};
