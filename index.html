@@ -122,7 +122,7 @@ header.top .brand{min-height:44px}
 .plb{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;flex:none;font-size:15px}.plb:focus-visible{outline:3px solid #ffd23f}
 .plb.pp{background:#ffd23f;color:#2a2200;width:46px;height:46px}.plb.rt{width:auto;padding:0 8px;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,.4);border-radius:99px;height:30px}
 .plcur{box-shadow:0 0 0 3px #ffd23f!important}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:min(92vw,520px);text-align:center;line-height:1.4}
 @media(max-width:700px){
  nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:5;margin:0;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:0;box-shadow:0 -6px 20px rgba(20,24,60,.08)}
  nav.tabs button{flex:1;flex-direction:column;gap:3px;padding:4px 2px;font-size:11px;border-radius:12px;min-width:0;color:var(--mut);background:none}
@@ -358,7 +358,7 @@ function save(...keys){
   catch(e){setSync('Saved on this device only')}},700)});
 }
 function setSync(t){$('#sync').textContent=t}
-function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,1800)}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,Math.max(1800,String(t).length*55))}
 
 const C=id=>S.courses.find(c=>c.id===id)||{code:'—',name:'No course',color:'#888'};
 const courseOpts=()=>[['','No course'],...S.courses.map(c=>[c.id,c.code+' · '+c.name])];
@@ -1303,7 +1303,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.21-2343';
+const APP_BUILD=/*BUILD*/'2026.12.22-0113';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1398,17 +1398,41 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-co],[data-
  const[c,m]=t.dataset.modT.split('|'),mod=S.courses.find(x=>x.id===c).modules.find(x=>x.id===m);mod.done=!mod.done;save('courses');render()});
 
 /* ---------- listen: lessons read aloud ---------- */
-const Speech={eng:null,ct:null,rate:+(lsGet('sh_rate')||1),
+/* phone voice in the Android app: works whichever way the app exposes the plugin */
+function nativeTTS(){const C=window.Capacitor;if(!C)return null;
+ if(C.Plugins&&C.Plugins.TextToSpeech&&C.Plugins.TextToSpeech.speak)return C.Plugins.TextToSpeech;
+ let has=false;try{has=(C.PluginHeaders||[]).some(h=>h.name==='TextToSpeech')||(C.isPluginAvailable&&C.isPluginAvailable('TextToSpeech'))}catch(e){}
+ if(!has)return null;
+ if(C.registerPlugin){try{const p=C.registerPlugin('TextToSpeech');if(p&&p.speak)return p}catch(e){}}
+ if(C.nativePromise)return{speak:o=>C.nativePromise('TextToSpeech','speak',o),stop:()=>C.nativePromise('TextToSpeech','stop',{})};
+ return null}
+/* Gemini voice: used when the device has no voice of its own (needs the Gemini key) */
+const GemVoice={ctx:null,src:null,model:'',cache:new Map(),
+ unlock(){try{if(!this.ctx){const A=window.AudioContext||window.webkitAudioContext;if(A)this.ctx=new A()}if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume()}catch(e){}},
+ async pick(){if(this.model)return this.model;const saved=lsGet('sh_ttsmodel');if(saved)return this.model=saved;let ms=[];try{ms=await Platform.listModels()}catch(e){}const t=ms.filter(m=>/tts/i.test(m));this.model=t.find(m=>/flash/i.test(m))||t[0]||'gemini-2.5-flash-preview-tts';return this.model},
+ fetch(text){if(this.cache.has(text))return this.cache.get(text);const pr=(async()=>{const model=await this.pick();
+  const r=await Platform._post(model,{contents:[{role:'user',parts:[{text:'Read the following aloud clearly, at a steady lecturing pace:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}},false);
+  const j=await r.json(),part=(((j.candidates||[])[0]||{}).content||{}).parts||[],inl=(part.find(x=>x.inlineData||x.inline_data)||{});const d=inl.inlineData||inl.inline_data;if(!d||!d.data)throw{code:'failed'};
+  const rate=+((String(d.mimeType||d.mime_type||'').match(/rate=(\d+)/)||[])[1]||24000),bin=atob(d.data),n=bin.length>>1,f=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}return{f,rate}})();
+  this.cache.set(text,pr);pr.catch(()=>this.cache.delete(text));if(this.cache.size>8)this.cache.delete(this.cache.keys().next().value);return pr},
+ async say(text,rate){this.unlock();const{f,rate:sr}=await this.fetch(text);if(!this.ctx)throw{code:'failed'};const buf=this.ctx.createBuffer(1,f.length,sr);buf.copyToChannel(f,0);
+  return new Promise((ok,no)=>{const s=this.ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(this.ctx.destination);s.onended=()=>{if(this.src===s){this.src=null;ok()}else no({code:'stopped'})};this.src=s;s.start()})},
+ stop(){const s=this.src;this.src=null;try{s&&s.stop()}catch(e){}}};
+const Speech={eng:null,ct:null,nat:null,rate:+(lsGet('sh_rate')||1),
  async init(){if(this.eng)return this.eng;
   if(HOST==='claude'&&window.claude&&window.claude.use){try{this.ct=await window.claude.use('tts')}catch(e){}if(this.ct)return this.eng='claude'}
-  const P=window.Capacitor&&window.Capacitor.Plugins;if(P&&P.TextToSpeech)return this.eng='native';
-  if('speechSynthesis' in window&&window.SpeechSynthesisUtterance)return this.eng='web';return null},
- max(){return this.eng==='web'?220:1400},
+  this.nat=nativeTTS();if(this.nat)return this.eng='native';
+  if(!window.Capacitor&&'speechSynthesis' in window&&window.SpeechSynthesisUtterance)return this.eng='web';
+  if(HOST==='self'&&Platform.hasAI()&&(window.AudioContext||window.webkitAudioContext))return this.eng='gemini';return null},
+ why(){return window.Capacitor?(HOST==='self'?'Read-aloud needs either the newest Study Hub APK (download StudyHub.apk from the newest "Study Hub Android build" on your GitHub Releases page and install it over this one) or your Gemini key in More → Settings & backup.':'Read-aloud is not available here.'):'Read-aloud is not supported on this device or browser.'+(HOST==='self'?' Add your Gemini key in More → Settings & backup to have Gemini read lessons aloud.':'')},
+ max(){return this.eng==='web'?220:this.eng==='gemini'?1600:1400},
  say(text){const r=this.rate;
   if(this.eng==='claude')return this.ct.speak(text,{rate:Math.max(.7,Math.min(1.5,r)),language:'en'});
-  if(this.eng==='native')return window.Capacitor.Plugins.TextToSpeech.speak({text,lang:'en-US',rate:r,pitch:1,volume:1,category:'playback'});
+  if(this.eng==='native')return this.nat.speak({text,lang:'en-US',rate:r,pitch:1,volume:1,category:'playback'});
+  if(this.eng==='gemini')return GemVoice.say(text,r);
   return new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(text);u.rate=r;u.lang='en-US';const vs=speechSynthesis.getVoices(),v=vs.find(x=>/en[-_](GB|US)/i.test(x.lang)&&/natural|google|neural|online/i.test(x.name))||vs.find(x=>/^en/i.test(x.lang));if(v)u.voice=v;u.onend=()=>ok();u.onerror=e=>(e.error==='interrupted'||e.error==='canceled')?no({code:'stopped'}):ok();speechSynthesis.speak(u)})},
- stop(){try{if(this.eng==='claude')this.ct.stop();else if(this.eng==='native')window.Capacitor.Plugins.TextToSpeech.stop();else if(this.eng==='web')speechSynthesis.cancel()}catch(e){}}};
+ prefetch(text){if(this.eng==='gemini'&&text)GemVoice.fetch(text).catch(()=>{})},
+ stop(){try{if(this.eng==='claude')this.ct.stop();else if(this.eng==='gemini')GemVoice.stop();else if(this.eng==='native')this.nat.stop();else if(this.eng==='web')speechSynthesis.cancel()}catch(e){}}};
 const PL={lid:'',q:[],i:0,on:false,tok:0};
 function lessonChunks(ls){const d=ls.data,out=[],add=(k,label,txt)=>{txt=String(txt||'').replace(/\s+/g,' ').trim();if(!txt)return;const max=Speech.max(),sents=txt.match(/[^.!?;:]+[.!?;:]*\s*/g)||[txt];let cur='';sents.forEach(s=>{if((cur+s).length>max&&cur){out.push({k,label,t:cur.trim()});cur=''}while(s.length>max){out.push({k,label,t:s.slice(0,max)});s=s.slice(max)}cur+=s});if(cur.trim())out.push({k,label,t:cur.trim()})};
  add('ov','Introduction',ls.title+'. '+(d.overview||''));
@@ -1428,12 +1452,14 @@ function plBar(){let b=$('#plbar');if(!PL.lid){if(b)b.remove();return}const ls=S
  document.querySelectorAll('.plcur').forEach(e=>e.classList.remove('plcur'));if(c&&view==='lesson'&&curLesson()&&curLesson().id===PL.lid){const el=document.querySelector(`[data-hsec="${c.k}"]`)||document.querySelector(`[data-pls="${c.k}"]`);const card=el&&(el.closest('.card')||el);if(card)card.classList.add('plcur')}}
 async function plRun(){const tok=++PL.tok;PL.on=true;plBar();
  while(PL.on&&tok===PL.tok&&PL.i<PL.q.length){const c=PL.q[PL.i];plBar();const card=document.querySelector('.plcur');if(card&&view==='lesson'&&!card.dataset.seen){card.dataset.seen=1;card.scrollIntoView({behavior:'smooth',block:'start'})}
-  try{await Speech.say(c.t)}catch(e){if(tok!==PL.tok)return;if(e&&(e.code==='not_granted'||e.code==='rate_limited')){PL.on=false;plBar();return toast(e.code==='rate_limited'?'Voice is busy. Try again in a minute.':'Read-aloud is turned off for this page.')}if(e&&e.code==='stopped')return}
+  Speech.prefetch(PL.q[PL.i+1]&&PL.q[PL.i+1].t);
+  try{await Speech.say(c.t)}catch(e){if(tok!==PL.tok)return;if(e&&(e.code==='not_granted'||e.code==='rate_limited'||e.code==='daily'||e.code==='failed'||e.code==='bad_model')){PL.on=false;plBar();return toast(e.code==='rate_limited'?'Voice is busy. Try again in a minute.':e.code==='daily'?aiErr(e):e.code==='not_granted'?'Read-aloud is turned off for this page.':'The voice could not read this part. Try again in a moment.')}if(e&&e.code==='stopped')return}
   if(tok!==PL.tok)return;PL.i++;const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=PL.i;}}
  if(tok===PL.tok){PL.on=false;if(PL.i>=PL.q.length){const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=0;save('lessons')}toast('Finished listening')}plBar()}}
-async function plStart(ls,fromStart){const eng=await Speech.init();if(!eng)return toast('Read-aloud is not supported on this device or browser.');Speech.stop();PL.lid=ls.id;PL.q=lessonChunks(ls);PL.i=fromStart?0:Math.min(ls.listen||0,PL.q.length-1);plRun()}
+async function plStart(ls,fromStart){const eng=await Speech.init();if(!eng)return toast(Speech.why());if(eng==='gemini')toast('Using the Gemini voice. Each part takes a few seconds to prepare.');Speech.stop();PL.lid=ls.id;PL.q=lessonChunks(ls);PL.i=fromStart?0:Math.min(ls.listen||0,PL.q.length-1);plRun()}
 function plJump(dir){const secs=[...new Set(PL.q.map(x=>x.k))],cur=PL.q[PL.i]?PL.q[PL.i].k:secs[secs.length-1];let si=secs.indexOf(cur)+dir;if(dir<0&&PL.q[PL.i]&&PL.q.findIndex(x=>x.k===cur)<PL.i-1)si+=1;si=Math.max(0,Math.min(secs.length-1,si));PL.i=PL.q.findIndex(x=>x.k===secs[si]);Speech.stop();document.querySelectorAll('[data-seen]').forEach(e=>delete e.dataset.seen);if(PL.on)setTimeout(plRun,120);else plBar()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pl],[data-act="listen"]');if(!t)return;
+ if(t.dataset.act==='listen'||t.dataset.pl==='toggle')GemVoice.unlock();
  if(t.dataset.act==='listen'){const ls=curLesson();if(!ls)return;if(PL.lid===ls.id){if(!PL.on)plRun();return}return plStart(ls,false)}
  const a=t.dataset.pl,ls=S.lessons.find(x=>x.id===PL.lid);
  switch(a){
