@@ -245,7 +245,7 @@ const PSelf={
  async sb(){if(this._sb)return this._sb;if(!window.supabase)await loadJS('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js');this._sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,storageKey:'studyhub-auth',autoRefreshToken:true}});return this._sb},
  async init(){try{const sb=await this.sb();const{data}=await sb.auth.getSession();const u=data&&data.session&&data.session.user;if(!u)return false;this._uid=u.id;this.email=u.email||'';this.ready=true;return true}catch(e){return false}},
  async signIn(email,pw){const sb=await this.sb();const{error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;return this.init()},
- async signUp(email,pw){const sb=await this.sb();const{data,error}=await sb.auth.signUp({email,password:pw});if(error)throw error;return data&&data.session?this.init():'confirm'},
+ async signUp(email,pw){const sb=await this.sb();const{data,error}=await sb.auth.signUp({email,password:pw});if(error)throw error;if(data&&data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length)return'exists';return data&&data.session?this.init():'confirm'},
  async signOut(){const sb=await this.sb();await sb.auth.signOut();this.ready=false;this._uid=null;this.email=''},
  async loadAll(keys){const sb=await this.sb();const{data,error}=await sb.from('studyhub_docs').select('key,d');if(error)throw error;const got={};let found=false;(data||[]).forEach(r=>{if(keys.includes(r.key)){got[r.key]=r.d;found=true}});await this.signAll();return found?got:null},
  async saveKey(k,val){const sb=await this.sb();const{error}=await sb.from('studyhub_docs').upsert({user_id:this._uid,key:k,d:val,updated_at:new Date().toISOString()},{onConflict:'user_id,key'});if(error)throw error},
@@ -257,12 +257,16 @@ const PSelf={
  _last:0,_gap:6000,onWait:null,_down:{},
  async _post(model,body,stream,once){const LITE='gemini-flash-lite-latest',sleep=t=>new Promise(o=>setTimeout(o,t));
   for(let a=0;a<6;a++){const w=this._last+this._gap-Date.now();if(w>0)await sleep(w);this._last=Date.now();const mdl=this._down[model]||model;
-   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+(stream?':streamGenerateContent?alt=sse':':generateContent'),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':this.key()},body:JSON.stringify(body)});
+   const ac=new AbortController(),tm=stream?null:setTimeout(()=>ac.abort(),180000);let r;
+   try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+(stream?':streamGenerateContent?alt=sse':':generateContent'),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':this.key()},body:JSON.stringify(body),signal:ac.signal})}
+   catch(e){clearTimeout(tm);if(a<2&&!once){this.onWait&&this.onWait('slow');continue}throw{code:'timeout',message:e&&e.name==='AbortError'?'Google took too long to answer':'No connection to Google'}}
+   clearTimeout(tm);
    if(r.ok)return r;let j={};try{j=await r.json()}catch(e){}const m=(j.error&&j.error.message)||'',det=JSON.stringify((j.error&&j.error.details)||[]);
    if(r.status===429){if(once)throw{code:'rate_limited',message:m};const daily=/PerDay|per day|daily/i.test(m+det);
     if(daily){if(mdl!==LITE){this._down[model]=LITE;this.onWait&&this.onWait('switch');continue}throw{code:'daily',message:m}}
     const rd=(det.match(/"retryDelay":"([\d.]+)s"/)||[])[1];const wait=Math.min(Math.max(rd?(+rd+2)*1000:15000*(a+1),5000),70000);this.onWait&&this.onWait(Math.round(wait/1000));await sleep(wait);continue}
-   if(r.status>=500&&a<2){await sleep(5000);continue}
+   if(r.status>=500&&a<2&&!once){this.onWait&&this.onWait('slow');await sleep(5000);continue}
+   if(r.status===504||r.status===503)throw{code:'timeout',message:m||'Google is busy'};
    throw{code:(r.status===400||r.status===401||r.status===403)&&/key|permission|API_KEY/i.test(m)?'bad_key':r.status===404?'bad_model':'failed',message:m}}
   throw{code:'rate_limited'}},
  async _gem(model,body,stream,onText){const r=await this._post(model,body,stream);
@@ -514,7 +518,7 @@ const q=s=>encodeURIComponent(s);
 const DBS=s=>[['Google Scholar','https://scholar.google.com/scholar?q='+q(s)],['Semantic Scholar','https://www.semanticscholar.org/search?q='+q(s)],['CORE (free PDFs)','https://core.ac.uk/search?q='+q(s)],['BASE','https://www.base-search.net/Search/Results?lookfor='+q(s)]];
 const ay=a=>a?((String(a.authors||'').split(/,|&| and /)[0]||'').trim().split(' ').pop()+(String(a.authors||'').match(/,|&| and /)?' et al.':'')+' ('+(a.year||'n.d.')+')'):'';
 async function aiJSON(prompt,tier){if(!Platform.hasAI())throw{code:'none'};return Platform.aiJSON(prompt,{tier})}
-function aiErr(e){return e&&e.code==='daily'?'You have used today\'s free Gemini allowance. It resets every 24 hours, so try again tomorrow. For more, turn on billing for your key in Google AI Studio.':e&&e.code==='none'?AIOFF():e&&e.code==='bad_key'?'Your Gemini key was rejected. Check it in More → Backup & settings.':e&&e.code==='bad_model'?'That AI model name was not found. Pick another in More → Backup & settings.':e&&e.code==='rate_limited'?'Too many AI requests just now. Wait a minute and try again.':e&&e.code==='not_granted'?'The app needs your permission to use Claude. Try again and allow it.':'That did not work this time. Please try again.'}
+function aiErr(e){return e&&e.code==='daily'?'You have used today\'s free Gemini allowance. It resets every 24 hours, so try again tomorrow. For more, turn on billing for your key in Google AI Studio.':e&&e.code==='none'?AIOFF():e&&e.code==='timeout'?'Google took too long to answer ('+(e.message||'time out')+'). Finished parts are saved; tap Write again to carry on.':e&&e.code==='failed'&&e.message?'Google said: '+String(e.message).slice(0,160):e&&e.code==='bad_key'?'Your Gemini key was rejected. Check it in More → Backup & settings.':e&&e.code==='bad_model'?'That AI model name was not found. Pick another in More → Backup & settings.':e&&e.code==='rate_limited'?'Too many AI requests just now. Wait a minute and try again.':e&&e.code==='not_granted'?'The app needs your permission to use Claude. Try again and allow it.':'That did not work this time. Please try again.'}
 let pdfReady=null;
 function loadPdf(){if(pdfReady)return pdfReady;const add=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});const b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
  pdfReady=add(b+'pdf.min.js').then(()=>add(b+'pdf.worker.min.js')).then(()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=b+'pdf.worker.min.js';return window.pdfjsLib}).catch(e=>{pdfReady=null;throw e});return pdfReady}
@@ -1125,7 +1129,7 @@ const _more=R.more;R.more=function(){if(HOST!=='self')return _more();const P=Pla
 document.addEventListener('submit',async e=>{const id=e.target.id;if(id!=='stauth'&&id!=='stkey')return;e.preventDefault();const f=new FormData(e.target),T=R.ST;
  if(id==='stkey'){lsSet('sh_gemini',String(f.get('k')||'').trim());Platform._vo=null;render();return toast('Key saved on this device')}
  const mode=(e.submitter&&e.submitter.value)||'in',em=String(f.get('e')||'').trim(),pw=String(f.get('p')||'');T.busy=mode;T.msg='';render();
- try{const r=mode==='up'?await Platform.signUp(em,pw):await Platform.signIn(em,pw);if(r==='confirm')T.msg='Check your email to confirm the account, then sign in here.';else{T.busy='';await syncStart(true);toast('Signed in')}}catch(x){T.msg=(x&&x.message)||'Sign-in failed. Check your email and password.'}
+ try{const r=mode==='up'?await Platform.signUp(em,pw):await Platform.signIn(em,pw);if(r==='exists')T.msg='There is already an account with this email (for example from TALLYMARK). Tap Sign in and use that password.';else if(r==='confirm')T.msg='Account created, but it needs confirming. If no email arrives within a few minutes, confirm it in Supabase instead: Authentication → Users → find your email → ⋯ → Confirm user (or turn off "Confirm email" under Authentication → Sign In / Providers → Email). Then tap Sign in here.';else{T.busy='';await syncStart(true);toast('Signed in')}}catch(x){const m=String((x&&x.message)||'');T.msg=/not confirmed/i.test(m)?'This account has not been confirmed yet. In Supabase go to Authentication → Users → your email → ⋯ → Confirm user, then sign in again.':/invalid login/i.test(m)?'Email or password is not right. If you use TALLYMARK, try that password.':m||'Sign-in failed. Check your email and password.'}
  T.busy='';render()});
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||HOST!=='self')return;const T=R.ST;
  switch(t.dataset.act){
@@ -1204,7 +1208,7 @@ async function genLesson(spec){const L=R.LS;if(L.busy==='gen')return toast('A le
  const who='The student is a practising construction project manager in Jamaica (government school repair projects) studying a master\'s programme on their own, so the material must fully replace a university lecture and seminar.';
  const style='Write in clear, rigorous academic English at master\'s level. Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
  try{
-  const dk=m?m.id:'any:'+topic.toLowerCase();let dr=lsDrafts()[dk];Platform.onWait=w=>lsProg(w==='switch'?'Today\'s allowance for the main model is used up. Switching to Gemini Flash-Lite and carrying on…':`Pausing ${w}s for Gemini's free per-minute limit, then carrying on…`);
+  const dk=m?m.id:'any:'+topic.toLowerCase();let dr=lsDrafts()[dk];Platform.onWait=w=>lsProg(w==='slow'?'Google is slow to answer. Trying that part again…':w==='switch'?'Today\'s allowance for the main model is used up. Switching to Gemini Flash-Lite and carrying on…':`Pausing ${w}s for Gemini's free per-minute limit, then carrying on…`);
   if(dr)lsProg('Picking up where it stopped…');else lsProg('Researching the published literature…');const lit=dr?dr.lit:await topWorks(topic,c?c.name:'');
   const litTxt=lit.length?'KEY LITERATURE (real, highly cited works; cite these as (Author, Year) where relevant):\n'+lit.map((w,i)=>`[${i+1}] ${w.authors} (${w.year}) ${w.title}. ${w.venue}. Abstract: ${w.abstract}`).join('\n'):'';
   const cite='Cite authors as (Surname, Year) only for works in the KEY LITERATURE list or foundational works you are certain exist (e.g. classic theories and their originators). Never invent studies, statistics, quotations or cases.';
@@ -1226,7 +1230,7 @@ WRITE SECTION ${i+1}: ${s.heading}
 MUST COVER: ${s.focus}
 ${litTxt}
 Write 700-1,000 words for this section only. Explain concepts fully as a lecturer would, define terms when first used, present the relevant theories or models and who developed them, summarise what research has found, give the main criticisms or competing views, and show how it applies in practice, including on public construction projects in Jamaica where it genuinely helps. Use a short illustrative example where useful. ${cite} ${style} Do not repeat the heading or write an introduction to the whole lesson.`;
-   let r=null;for(let a=0;a<2&&!r;a++){try{r=await Platform.aiText(prompt,{tier:'complex',search:true})}catch(e){if(a)throw e;await new Promise(o=>setTimeout(o,4000))}}
+   let r=null;try{r=await Platform.aiText(prompt,{tier:'complex',search:true})}catch(e){if(e&&(e.code==='bad_key'||e.code==='daily'))throw e;lsProg(`Section ${i+1} is taking long. Writing it again in a lighter way…`);r=await Platform.aiText(prompt.replace('Write 700-1,000 words','Write 600-800 words'),{tier:'default',search:false})}
    secs.push({heading:String(s.heading),body:String(r.text||'').trim(),sources:r.sources||[]});lsDraftSave(dk,dr)}
   lsProg('Adding a worked case, key terms, questions and books…');
   const extra=await aiJSON(`You are a senior university lecturer finishing an in-depth master's lesson. ${who}
@@ -1303,7 +1307,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-0120';
+const APP_BUILD=/*BUILD*/'2026.12.22-0146';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
