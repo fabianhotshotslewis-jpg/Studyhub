@@ -1442,7 +1442,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-1413';
+const APP_BUILD=/*BUILD*/'2026.12.22-1430';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1545,13 +1545,13 @@ async function loadDevVoices(){devVoices=[];try{const n=nativeTTS();if(n&&n.getS
 function voiceCard(){const src=lsGet('sh_voice_src')||'auto',gem=HOST==='self',isNat=!!nativeTTS();
  return`<div class="card"><h2>Read-aloud voice</h2><p class="mut sm">Choose how lessons sound when you tap Listen. Tap Preview to hear a voice first.</p>
  ${HOST==='claude'?`<label for="vc_c">Claude voice</label><select id="vc_c">${[['buttery','Buttery'],['airy','Airy'],['glassy','Glassy'],['rounded','Rounded']].map(([v,l])=>`<option value="${v}" ${(lsGet('sh_claude_voice')||'buttery')===v?'selected':''}>${l}</option>`).join('')}</select>`:''}
- ${gem?`<div class="seg" style="margin-top:10px">${[['auto','This device'],['gemini','Gemini natural voice']].map(([v,l])=>`<button data-vsrc="${v}" aria-pressed="${(src==='gemini'?'gemini':'auto')===v}">${l}</button>`).join('')}</div>
+ ${gem?`<div class="seg" style="margin-top:10px">${[['auto','This device'],['piper','Study Hub voice'],['kokoro','HD voice'],['gemini','Gemini']].map(([v,l])=>`<button data-vsrc="${v}" aria-pressed="${(['gemini','piper','kokoro'].includes(src)?src:'auto')===v}">${l}</button>`).join('')}</div>${src==='piper'||src==='kokoro'?lvSettings(src):''}
  ${src==='gemini'?`<label for="vc_g">Gemini voice</label><select id="vc_g">${GEM_VOICES.map(([v,l])=>`<option value="${v}" ${(lsGet('sh_gem_voice')||'Kore')===v?'selected':''}>${l}</option>`).join('')}</select><p class="sm mut" style="margin:6px 0 0">Sounds like a real person. Uses your Gemini key; each part takes a few seconds to prepare, and Google's free allowance for voice is small.</p>`:''}`:''}
- ${src!=='gemini'?`<label for="vc_d">${isNat?'Phone voice':'Device voice'}</label><select id="vc_d"><option value="">Best available</option>${devVoices.map(v=>`<option value="${esc(v.id)}" ${(isNat?lsGet('sh_voice_idx'):lsGet('sh_voice_name'))===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select>${window.shDesktop?'<p class="sm mut" style="margin:6px 0 0">Windows\' built-in voices sound robotic. For a natural voice, choose Gemini above.</p>':''}`:''}
+ ${!['gemini','piper','kokoro'].includes(src)?`<label for="vc_d">${isNat?'Phone voice':'Device voice'}</label><select id="vc_d"><option value="">Best available</option>${devVoices.map(v=>`<option value="${esc(v.id)}" ${(isNat?lsGet('sh_voice_idx'):lsGet('sh_voice_name'))===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select>${window.shDesktop?'<p class="sm mut" style="margin:6px 0 0">Windows\' built-in voices sound robotic. For a natural voice, choose Gemini above.</p>':''}`:''}
  <div class="row" style="margin-top:12px"><button class="b pri" data-act="vcprev">Preview</button></div>${HOST==='self'?(()=>{const tot=Object.values(AudioStore.stat).reduce((a,x)=>a+x.size,0),n=Object.keys(AudioStore.stat).length;return`<p class="sm mut" style="margin:14px 0 6px">Saved lesson audio on this device: ${n} lesson${n===1?'':'s'} · ${(tot/1048576).toFixed(1)} MB</p>${n?'<button class="b dng" data-act="audclear">Delete all saved audio</button>':''}`})():''}</div>`}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-vsrc],[data-act="vcprev"]');if(!t)return;
  if(t.dataset.vsrc){lsSet('sh_voice_src',t.dataset.vsrc==='auto'?'':t.dataset.vsrc);Speech.eng=null;if(t.dataset.vsrc==='gemini'&&!Platform.hasAI())toast('Add your Gemini key above first.');return render()}
- GemVoice.unlock();Speech.stop();Speech.eng=null;const eng=await Speech.init();if(!eng)return toast(Speech.why());toast(eng==='gemini'?'Preparing the Gemini voice…':'Playing preview');
+ GemVoice.unlock();Speech.stop();Speech.eng=null;const eng=await Speech.init();if(!eng)return toast(Speech.why());toast(eng==='gemini'?'Preparing the Gemini voice…':eng==='piper'||eng==='kokoro'?'Preparing the voice. The first time it downloads, which takes a while.':'Playing preview');
  try{await Speech.say('Welcome to your lesson. Critical path analysis shows which activities control the finish date of your project.')}catch(x){if(x&&x.code!=='stopped')toast(aiErr(x))}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='vc_d'){if(nativeTTS())lsSet('sh_voice_idx',t.value);else lsSet('sh_voice_name',t.value);Speech.eng=null}if(t.id==='vc_g'){lsSet('sh_gem_voice',t.value);Speech.eng=null}if(t.id==='vc_c'){lsSet('sh_claude_voice',t.value)}});
 /* ---------- listen: lessons read aloud ---------- */
@@ -1579,20 +1579,22 @@ const GemVoice={ctx:null,src:null,model:'',cache:new Map(),
 const Speech={eng:null,ct:null,nat:null,rate:+(lsGet('sh_rate')||1),
  async init(){if(this.eng)return this.eng;
   if(HOST==='claude'&&window.claude&&window.claude.use){try{this.ct=await window.claude.use('tts')}catch(e){}if(this.ct)return this.eng='claude'}
+  if(lvSrc())return this.eng=lvSrc();
   const src=lsGet('sh_voice_src')||'auto',gemOK=HOST==='self'&&Platform.hasAI()&&(window.AudioContext||window.webkitAudioContext);
   if(src==='gemini'&&gemOK&&!this.noGem)return this.eng='gemini';
   this.nat=nativeTTS();if(this.nat)return this.eng='native';
   if(!window.Capacitor&&'speechSynthesis' in window&&window.SpeechSynthesisUtterance)return this.eng='web';
   if(HOST==='self'&&Platform.hasAI()&&!this.noGem&&(window.AudioContext||window.webkitAudioContext))return this.eng='gemini';return null},
  why(){return window.Capacitor?(HOST==='self'?'Read-aloud needs either the newest Study Hub APK (download StudyHub.apk from the newest "Study Hub Android build" on your GitHub Releases page and install it over this one) or your Gemini key in More → Settings & backup.':'Read-aloud is not available here.'):'Read-aloud is not supported on this device or browser.'+(HOST==='self'?' Add your Gemini key in More → Settings & backup to have Gemini read lessons aloud.':'')},
- max(){return this.eng==='web'?220:this.eng==='gemini'?1600:1400},
+ max(){return this.eng==='web'?220:this.eng==='gemini'?1600:this.eng==='piper'?500:this.eng==='kokoro'?400:1400},
  say(text){const r=this.rate;
   if(this.eng==='claude')return this.ct.speak(text,{rate:Math.max(.7,Math.min(1.5,r)),language:'en',voice:lsGet('sh_claude_voice')||'buttery'});
   if(this.eng==='native'){const o={text,lang:'en-US',rate:r,pitch:1,volume:1,category:'playback'},vi=lsGet('sh_voice_idx');if(vi!=='')o.voice=+vi;return this.nat.speak(o)}
   if(this.eng==='gemini')return GemVoice.say(text,r);
+  if(this.eng==='piper'||this.eng==='kokoro')return LV.say(text,this.eng);
   return new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(text);u.rate=r;u.lang='en-US';const vs=speechSynthesis.getVoices(),want=lsGet('sh_voice_name'),v=(want&&vs.find(x=>x.name===want))||vs.find(x=>/en[-_](GB|US)/i.test(x.lang)&&/natural|google|neural|online/i.test(x.name))||vs.find(x=>/^en/i.test(x.lang));if(v){try{u.voice=v}catch(e){}}u.onend=()=>ok();u.onerror=e=>(e.error==='interrupted'||e.error==='canceled')?no({code:'stopped'}):ok();speechSynthesis.speak(u)})},
- prefetch(text){if(this.eng==='gemini'&&text)GemVoice.fetch(text).catch(()=>{})},
- stop(){try{if(this.eng==='claude')this.ct.stop();else if(this.eng==='gemini')GemVoice.stop();else if(this.eng==='native')this.nat.stop();else if(this.eng==='web')speechSynthesis.cancel()}catch(e){}}};
+ prefetch(text){if(this.eng==='gemini'&&text)GemVoice.fetch(text).catch(()=>{});if((this.eng==='piper'||this.eng==='kokoro')&&text)LV.get(text,this.eng,null,PL.lid||'').catch(()=>{})},
+ stop(){try{LV.stop()}catch(e){}try{if(this.eng==='claude')this.ct.stop();else if(this.eng==='gemini')GemVoice.stop();else if(this.eng==='native')this.nat.stop();else if(this.eng==='web')speechSynthesis.cancel()}catch(e){}}};
 const PL={lid:'',q:[],i:0,on:false,tok:0};
 function lessonChunks(ls,maxOv){const d=ls.data,out=[],add=(k,label,txt)=>{txt=String(txt||'').replace(/\s+/g,' ').trim();if(!txt)return;const max=maxOv||Speech.max(),sents=txt.match(/[^.!?;:]+[.!?;:]*\s*/g)||[txt];let cur='';sents.forEach(s=>{if((cur+s).length>max&&cur){out.push({k,label,t:cur.trim()});cur=''}while(s.length>max){out.push({k,label,t:s.slice(0,max)});s=s.slice(max)}cur+=s});if(cur.trim())out.push({k,label,t:cur.trim()})};
  add('ov','Introduction',ls.title+'. '+(d.overview||''));
@@ -1613,11 +1615,13 @@ function plBar(){let b=$('#plbar');if(!PL.lid){if(b)b.remove();return}const ls=S
 async function plRun(){const tok=++PL.tok;PL.on=true;plBar();
  while(PL.on&&tok===PL.tok&&PL.i<PL.q.length){const c=PL.q[PL.i];plBar();const card=document.querySelector('.plcur');if(card&&view==='lesson'&&!card.dataset.seen){card.dataset.seen=1;card.scrollIntoView({behavior:'smooth',block:'start'})}
   Speech.prefetch(PL.q[PL.i+1]&&PL.q[PL.i+1].t);
-  try{await Speech.say(c.t)}catch(e){if(tok!==PL.tok)return;if(Speech.eng==='gemini'&&e&&/daily_tts|rate_limited|failed|bad_model|timeout/.test(e.code||'')){const why=e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up.':'The Gemini voice isn\'t answering.';Speech.noGem=true;Speech.eng=null;const en=await Speech.init();if(tok!==PL.tok)return;if(en){toast(why+' Carrying on with your phone\'s voice; parts you saved still play in the Gemini voice next time.');PL.q=lessonChunks(S.lessons.find(x=>x.id===PL.lid));PL.i=Math.max(0,PL.q.findIndex(x=>x.k===c.k));continue}}if(e&&(e.code==='not_granted'||e.code==='rate_limited'||e.code==='daily'||e.code==='failed'||e.code==='bad_model')){PL.on=false;plBar();return toast(e.code==='rate_limited'?'Voice is busy. Try again in a minute.':e.code==='daily'?aiErr(e):e.code==='not_granted'?'Read-aloud is turned off for this page.':'The voice could not read this part. Try again in a moment.')}if(e&&e.code==='stopped')return}
+  try{await Speech.say(c.t)}catch(e){if(tok!==PL.tok)return;if((Speech.eng==='piper'||Speech.eng==='kokoro')&&e&&e.code==='local'){LV.off[Speech.eng]=true;Speech.eng=null;const en=await Speech.init();if(tok!==PL.tok)return;if(en){toast('The Study Hub voice could not load ('+String(e.message||'').slice(0,80)+'). Carrying on with another voice.');PL.q=lessonChunks(S.lessons.find(x=>x.id===PL.lid));PL.i=Math.max(0,PL.q.findIndex(x=>x.k===c.k));continue}}if(Speech.eng==='gemini'&&e&&/daily_tts|rate_limited|failed|bad_model|timeout/.test(e.code||'')){const why=e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up.':'The Gemini voice isn\'t answering.';Speech.noGem=true;Speech.eng=null;const en=await Speech.init();if(tok!==PL.tok)return;if(en){toast(why+' Carrying on with your phone\'s voice; parts you saved still play in the Gemini voice next time.');PL.q=lessonChunks(S.lessons.find(x=>x.id===PL.lid));PL.i=Math.max(0,PL.q.findIndex(x=>x.k===c.k));continue}}if(e&&(e.code==='not_granted'||e.code==='rate_limited'||e.code==='daily'||e.code==='failed'||e.code==='bad_model')){PL.on=false;plBar();return toast(e.code==='rate_limited'?'Voice is busy. Try again in a minute.':e.code==='daily'?aiErr(e):e.code==='not_granted'?'Read-aloud is turned off for this page.':'The voice could not read this part. Try again in a moment.')}if(e&&e.code==='stopped')return}
   if(tok!==PL.tok)return;PL.i++;const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=PL.i;}}
  if(tok===PL.tok){PL.on=false;if(PL.i>=PL.q.length){const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=0;save('lessons')}toast('Finished listening')}plBar()}}
+function audChunk(ls){const s=lvSrc();return s==='piper'?500:s==='kokoro'?400:gemChunk(ls)}
+const audKey=t=>{const s=lvSrc();return s?LV.key(s,lvVoice(s),t):clipKey(t)};
 function gemChunk(ls){const s=AudioStore.stat[ls.id];return s&&s.size>0?1600:3600}
-async function plStart(ls,fromStart){const eng=await Speech.init();if(!eng)return toast(Speech.why());if(eng==='gemini')toast('Using the Gemini voice. Each part takes a few seconds to prepare.');Speech.stop();PL.lid=ls.id;PL.q=lessonChunks(ls,eng==='gemini'?gemChunk(ls):undefined);PL.i=fromStart?0:Math.min(ls.listen||0,PL.q.length-1);plRun()}
+async function plStart(ls,fromStart){const eng=await Speech.init();if(!eng)return toast(Speech.why());if(eng==='gemini')toast('Using the Gemini voice. Each part takes a few seconds to prepare.');if(eng==='kokoro'&&!(AudioStore.stat[ls.id]&&AudioStore.stat[ls.id].size))toast('HD voice: parts not saved yet take a while to prepare on a phone. For smooth listening, use Save audio for offline first.');if(eng==='piper'&&!LV.w)toast('Starting the Study Hub voice. The first time, it downloads the voice.');Speech.stop();PL.lid=ls.id;PL.q=lessonChunks(ls,eng==='gemini'?gemChunk(ls):undefined);PL.i=fromStart?0:Math.min(ls.listen||0,PL.q.length-1);plRun()}
 function plJump(dir){const secs=[...new Set(PL.q.map(x=>x.k))],cur=PL.q[PL.i]?PL.q[PL.i].k:secs[secs.length-1];let si=secs.indexOf(cur)+dir;if(dir<0&&PL.q[PL.i]&&PL.q.findIndex(x=>x.k===cur)<PL.i-1)si+=1;si=Math.max(0,Math.min(secs.length-1,si));PL.i=PL.q.findIndex(x=>x.k===secs[si]);Speech.stop();document.querySelectorAll('[data-seen]').forEach(e=>delete e.dataset.seen);if(PL.on)setTimeout(plRun,120);else plBar()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pl],[data-act="listen"]');if(!t)return;
  if(t.dataset.act==='listen'||t.dataset.pl==='toggle')GemVoice.unlock();
@@ -1663,10 +1667,10 @@ GemVoice.fetch=function(text){const ck='S|'+(lsGet('sh_gem_voice')||'Kore')+'|'+
   const res=await _gemFetch(text);try{if(lid){const c=await encodeClip(res.f,res.rate);await AudioStore.put({k,lid,at:Date.now(),...c});const s=AudioStore.stat[lid]||(AudioStore.stat[lid]={keys:new Set(),size:0});if(!s.keys.has(k)){s.keys.add(k);s.size+=c.size}}}catch(e){}return res})();
  this.cache.set(ck,pr);pr.catch(()=>this.cache.delete(ck));if(this.cache.size>8)this.cache.delete(this.cache.keys().next().value);return pr};
 /* save a whole lesson ahead of time */
-async function saveLessonAudio(ls){if(!Platform.hasAI())return toast(AIOFF());if(lsGet('sh_voice_src')!=='gemini'){lsSet('sh_voice_src','gemini');Speech.eng=null}
- const q=lessonChunks(ls,gemChunk(ls));
+async function saveLessonAudio(ls){const lv=lvSrc();if(!lv){if(!Platform.hasAI())return toast(AIOFF());if(lsGet('sh_voice_src')!=='gemini'){lsSet('sh_voice_src','gemini');Speech.eng=null}}
+ const q=lessonChunks(ls,audChunk(ls));
  R.LS.saving=ls.id;Platform.onWait=w=>{const e=$('#lsaudio');if(e)e.textContent=w==='switch'?'Switching model…':w==='slow'?'Google is slow, retrying…':`Pausing ${w}s for Gemini's limit…`};
- let done=0;try{await AudioStore.refresh(ls.id);for(const c of q){const k=clipKey(c.t);if(!(AudioStore.stat[ls.id]&&AudioStore.stat[ls.id].keys.has(k)))await GemVoice.fetch(c.t);done++;const e=$('#lsaudio');if(e)e.textContent=`Saving audio… ${done} of ${q.length}`}
+ let done=0;try{await AudioStore.refresh(ls.id);for(const c of q){const k=audKey(c.t);if(!(AudioStore.stat[ls.id]&&AudioStore.stat[ls.id].keys.has(k)))await(lv?LV.get(c.t,lv,null,ls.id):GemVoice.fetch(c.t));done++;const e=$('#lsaudio');if(e)e.textContent=`Saving audio… ${done} of ${q.length}`}
   toast('Lesson audio saved. It plays instantly, even offline.')}catch(e){toast(aiErr(e)+(done?` ${done} of ${q.length} parts are saved; tap again to finish.`:''))}
  Platform.onWait=null;R.LS.saving='';await AudioStore.refresh(ls.id);render()}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act="lsaudsave"],[data-act="lsauddel"],[data-act="audclear"]');if(!t)return;
@@ -1674,7 +1678,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act=
  const ls=curLesson();if(!ls)return;
  if(t.dataset.act==='lsaudsave'){GemVoice.unlock();return saveLessonAudio(ls)}
  if(t.dataset.act==='lsauddel'){await AudioStore.delLesson(ls.id);delete AudioStore.stat[ls.id];render();return toast('Saved audio removed for this lesson')}});
-function audioBadge(ls){if(HOST!=='self')return'';const s=AudioStore.stat[ls.id],q=lessonChunks(ls,gemChunk(ls)).map(c=>clipKey(c.t)),have=s?q.filter(k=>s.keys.has(k)).length:0,mb=s?(s.size/1048576).toFixed(1):'0';
+function audioBadge(ls){if(HOST!=='self')return'';const s=AudioStore.stat[ls.id],q=lessonChunks(ls,audChunk(ls)).map(c=>audKey(c.t)),have=s?q.filter(k=>s.keys.has(k)).length:0,mb=s?(s.size/1048576).toFixed(1):'0';
  if(R.LS.saving===ls.id)return`<span class="sm mut" id="lsaudio">Saving audio…</span>`;
  if(have&&have>=q.length)return`<span class="tag ok">Audio saved · ${mb} MB</span><button class="lnk" data-act="lsauddel">Remove</button>`;
  return`<button class="lnk" data-act="lsaudsave">${have?`Finish saving audio (${have}/${q.length})`:'Save audio for offline'}</button>`}
@@ -2233,19 +2237,19 @@ async function podAudio(pod,i){const txt=podText(podParts(pod)[i]),k=hashKey('PO
  try{const c=await encodeClip(f,rate);await AudioStore.put({k,lid:'pod:'+pod.id,at:Date.now(),...c})}catch(e){}return{f,rate}}
 const findPod=id=>{for(const l of S.lessons)for(const p of l.pods||[])if(p.id===id)return p;return null};
 async function podPlay(id){const pod=findPod(id);if(!pod)return;if(PODP.id!==id){PODP.id=id;PODP.i=0}const tok=++PODP.tok;PODP.on=true;PL.on=false;PL.tok++;Speech.stop();GemVoice.unlock();render();const parts=podParts(pod);
- try{if(podTwo()){while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){const{f,rate}=await podAudio(pod,PODP.i);if(tok!==PODP.tok)return;if(PODP.i+1<parts.length)podAudio(pod,PODP.i+1).catch(()=>{});
+ try{const lvE=lvSrc();if(lvE){await lvPodLoop(pod,parts,tok,lvE)}else if(podTwo()){while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){const{f,rate}=await podAudio(pod,PODP.i);if(tok!==PODP.tok)return;if(PODP.i+1<parts.length)podAudio(pod,PODP.i+1).catch(()=>{});
    const ctx=GemVoice.ctx;if(!ctx)throw{code:'failed'};const buf=ctx.createBuffer(1,f.length,rate);buf.copyToChannel(f,0);await new Promise(ok=>{const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=Speech.rate;s.connect(ctx.destination);s.onended=ok;PODP.src=s;s.start()});if(tok!==PODP.tok)return;PODP.i++;podBar()}}
   else{const eng=await Speech.init();if(!eng)throw{code:'nospeech'};while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){for(const l of parts[PODP.i]){if(tok!==PODP.tok)return;await Speech.say(POD_V[l.s][0]+'. '+l.t)}PODP.i++;podBar()}}}
- catch(e){if(tok!==PODP.tok)return;if(podTwo()&&e&&/daily_tts|rate_limited|failed|bad_model|timeout/.test(e.code||'')){Speech.noGem=true;Speech.eng=null;toast((e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up.':'The Gemini voice isn\'t answering.')+' Playing with your phone\'s voice instead.');PODP.on=false;return podPlay(id)}PODP.on=false;render();return toast(e&&e.code==='nospeech'?Speech.why():e&&e.code==='stopped'?'Stopped':aiErr(e))}
+ catch(e){if(tok!==PODP.tok)return;if(e&&e.code==='local'&&lvSrc()){LV.off[lvSrc()]=true;toast('The Study Hub voice could not load. Playing with another voice.');PODP.on=false;return podPlay(id)}if(podTwo()&&e&&/daily_tts|rate_limited|failed|bad_model|timeout/.test(e.code||'')){Speech.noGem=true;Speech.eng=null;toast((e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up.':'The Gemini voice isn\'t answering.')+' Playing with your phone\'s voice instead.');PODP.on=false;return podPlay(id)}PODP.on=false;render();return toast(e&&e.code==='nospeech'?Speech.why():e&&e.code==='stopped'?'Stopped':aiErr(e))}
  if(tok===PODP.tok){PODP.on=false;if(PODP.i>=parts.length){PODP.i=0;toast('Episode finished')}render()}}
-function podStop(){PODP.on=false;PODP.tok++;try{PODP.src&&PODP.src.stop()}catch(e){}PODP.src=null;Speech.stop()}
+function podStop(){PODP.on=false;PODP.tok++;LV.stop();try{PODP.src&&PODP.src.stop()}catch(e){}PODP.src=null;Speech.stop()}
 function podBar(){const e=$('#podst');const p=findPod(PODP.id);if(e&&p)e.textContent=`Part ${Math.min(PODP.i+1,podParts(p).length)} of ${podParts(p).length}`}
-async function podSave(id){const pod=findPod(id);if(!pod)return;if(!podTwo())return toast('Saving two-voice audio works in the Study Hub app with your Gemini key');PODP.saving=id;render();const parts=podParts(pod);
+async function podSave(id){const pod=findPod(id);if(!pod)return;const lvE=lvSrc();if(lvE){PODP.saving=id;render();let n=0;try{for(const l of pod.lines){await LV.get(l.t,lvE,LV_POD[lvE][l.s],'pod:'+pod.id);n++;const e=$('#podsv');if(e)e.textContent=`Saving ${n} of ${pod.lines.length}…`}toast('Episode saved. It plays offline.')}catch(e){toast(e&&e.code==='local'?'The Study Hub voice could not load: '+String(e.message||'').slice(0,80):aiErr(e))}PODP.saving='';return render()}if(!podTwo())return toast('Saving two-voice audio works in the Study Hub app with your Gemini key');PODP.saving=id;render();const parts=podParts(pod);
  try{for(let i=0;i<parts.length;i++){const e=$('#podsv');if(e)e.textContent=`Saving ${i+1} of ${parts.length}…`;await podAudio(pod,i)}toast('Episode saved. It plays offline.')}catch(e){toast(aiErr(e))}PODP.saving='';render()}
 function podCard(ls){const pods=ls.pods||[],cur=pods.find(p=>p.id===R.LS.pod)||pods[pods.length-1],L=R.LS;
- return`<div class="card" style="margin-top:12px"><div class="row"><span class="ti" style="color:var(--brand)">${ico('pod',22)}</span><h2 class="sp">Listen as a podcast</h2></div><p class="sm mut" style="margin:4px 0 8px">Two hosts talk the lesson through.${podTwo()?'':' On this device one voice reads both parts; the Study Hub app with your Gemini key gives two voices.'}</p>
+ return`<div class="card" style="margin-top:12px"><div class="row"><span class="ti" style="color:var(--brand)">${ico('pod',22)}</span><h2 class="sp">Listen as a podcast</h2></div><p class="sm mut" style="margin:4px 0 8px">Two hosts talk the lesson through.${podTwo()||lvSrc()?'':' On this device one voice reads both parts; the Study Hub app with your Gemini key gives two voices.'}</p>
  <div class="row">${Object.entries(POD_FMT).map(([k,[n,len]])=>{const has=pods.find(p=>p.f===k);return has?`<button class="b ${cur&&cur.id===has.id?'pri':''}" data-act="podsel" data-id="${has.id}">${n}</button>`:`<button class="b" data-act="podgen" data-f="${k}" ${L.busy||!Platform.hasAI()?'disabled':''}>${L.busy==='pod:'+k?'<span class="spin"></span> Writing…':'Make '+n.toLowerCase()+' ('+len+')'}</button>`}).join('')}</div>
- ${cur?`<div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><button class="b hl" data-act="podplay" data-id="${cur.id}">${PODP.on&&PODP.id===cur.id?'Pause':PODP.id===cur.id&&PODP.i?'Resume':'Play'} ${esc(POD_FMT[cur.f][0])}</button><span class="sm mut sp" id="podst">${PODP.id===cur.id?`Part ${Math.min(PODP.i+1,podParts(cur).length)} of ${podParts(cur).length}`:`${podParts(cur).length} parts · ${fmt(cur.date)}`}</span>${podTwo()?`<button class="lnk" data-act="podsave" data-id="${cur.id}" id="podsv">${PODP.saving===cur.id?'Saving…':'Save for offline'}</button>`:''}<button class="lnk" data-act="podregen" data-f="${cur.f}">Rewrite</button></div>
+ ${cur?`<div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><button class="b hl" data-act="podplay" data-id="${cur.id}">${PODP.on&&PODP.id===cur.id?'Pause':PODP.id===cur.id&&PODP.i?'Resume':'Play'} ${esc(POD_FMT[cur.f][0])}</button><span class="sm mut sp" id="podst">${PODP.id===cur.id?`Part ${Math.min(PODP.i+1,podParts(cur).length)} of ${podParts(cur).length}`:`${podParts(cur).length} parts · ${fmt(cur.date)}`}</span>${podTwo()||lvSrc()?`<button class="lnk" data-act="podsave" data-id="${cur.id}" id="podsv">${PODP.saving===cur.id?'Saving…':'Save for offline'}</button>`:''}<button class="lnk" data-act="podregen" data-f="${cur.f}">Rewrite</button></div>
  <details style="margin-top:8px"><summary class="sm mut" style="cursor:pointer">Transcript: ${esc(cur.title)}</summary>${cur.lines.map(l=>`<p class="sm" style="margin:6px 0"><b>${POD_V[l.s][0]}:</b> ${esc(l.t)}</p>`).join('')}</details>`:''}</div>`}
 R.lesson=(orig=>function(){const h=orig(),ls=curLesson();if(!ls||!ls.data)return h;return h.replace('<div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end',podCard(ls)+'<div class="card next" style="margin-top:12px"><h2 style="color:#fff">By the end')})(R.lesson);
 
@@ -2323,6 +2327,44 @@ document.addEventListener('submit',e=>{const f=e.target;
  if(f.id==='glform'){e.preventDefault();const fd=new FormData(f),tm=String(fd.get('t')||'').trim(),mn=String(fd.get('m')||'').trim();if(!tm||!mn)return;S.glossary.push({id:uid(),cid:String(fd.get('c')||''),term:tm,meaning:mn});save('glossary');render();return toast('Term added')}});
 /* stop the podcast when leaving the lesson or starting read-aloud */
 document.addEventListener('click',e=>{if(PODP.on&&e.target.closest('[data-act="listen"],[data-pl="toggle"]')){podStop();render()}},true);
+
+/* ================= Study Hub's own voices: Piper (fast) and Kokoro (HD), run on the device in a background worker ================= */
+const KOKORO_URL='https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js',PIPER_URL='https://fabianhotshotslewis-jpg.github.io/Studyhub/voices/piper.js';
+const LV_VOICES={piper:[['en_US-hfc_female-medium','American woman'],['en_US-ryan-medium','American man'],['en_GB-alba-medium','British woman'],['en_GB-northern_english_male-medium','British man']],
+ kokoro:[['af_heart','Heart · American woman'],['af_bella','Bella · American woman'],['am_michael','Michael · American man'],['am_fenrir','Fenrir · American man'],['bf_emma','Emma · British woman'],['bm_george','George · British man']]};
+const LV_POD={piper:{A:'en_US-hfc_female-medium',B:'en_US-ryan-medium'},kokoro:{A:'af_heart',B:'am_michael'}};
+const lvVoice=eng=>lsGet('sh_lv_'+eng)||LV_VOICES[eng][0][0];
+const lvSrc=()=>{const s=lsGet('sh_voice_src');return HOST==='self'&&(s==='piper'||s==='kokoro')&&!LV.off[s]&&!!window.Worker?s:''};
+const LV_WORKER=`let K=null,Kp=null,PM=null;const P={};const post=t=>postMessage({type:'prog',text:t});
+async function kokoro(){if(K)return K;if(!Kp){Kp=(async()=>{post('Loading the HD voice…');const m=await import(${JSON.stringify(KOKORO_URL)});K=await m.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:p=>{if(p&&p.status==='progress'&&/onnx/.test(p.file||''))post('Downloading the HD voice (one time, about 90 MB)… '+Math.round(p.progress||0)+'%')}});post('');return K})();Kp.catch(()=>{Kp=null;post('')})}return Kp}
+function piper(v){if(!P[v]){P[v]=(async()=>{post('Loading the voice…');if(!PM)PM=await import(${JSON.stringify(PIPER_URL)});PM.TtsSession._instance=null;const s=await PM.TtsSession.create({voiceId:v,progress:p=>{if(p&&p.total&&/onnx$/.test(p.url||''))post('Downloading the voice (one time, about 60 MB)… '+Math.round(p.loaded*100/p.total)+'%')}});PM.TtsSession._instance=null;post('');return s})();P[v].catch(()=>{delete P[v];post('')})}return P[v]}
+function wav(buf){const d=new DataView(buf);let o=12,rate=22050,ch=1,bits=16;while(o+8<=d.byteLength){const id=String.fromCharCode(d.getUint8(o),d.getUint8(o+1),d.getUint8(o+2),d.getUint8(o+3)),sz=d.getUint32(o+4,true);if(id==='fmt '){ch=d.getUint16(o+10,true);rate=d.getUint32(o+12,true);bits=d.getUint16(o+22,true)}if(id==='data'){const bps=bits/8,n=Math.floor(Math.min(sz,d.byteLength-o-8)/bps/ch),f=new Float32Array(n);for(let i=0;i<n;i++){const p=o+8+i*bps*ch;f[i]=bits===16?d.getInt16(p,true)/32768:d.getFloat32(p,true)}return{f,rate}}o+=8+sz+(sz&1)}throw new Error('Unreadable audio')}
+let q=Promise.resolve();
+onmessage=e=>{const m=e.data;q=q.then(async()=>{try{let r;if(m.eng==='kokoro'){const t=await kokoro();const a=await t.generate(m.text,{voice:m.voice});r={f:new Float32Array(a.audio),rate:a.sampling_rate}}else{const s=await piper(m.voice);r=wav(await (await s.predict(m.text)).arrayBuffer())}postMessage({id:m.id,f:r.f,rate:r.rate},[r.f.buffer])}catch(x){postMessage({id:m.id,err:String((x&&x.message)||x)})}})};`;
+const LV={w:null,n:0,cb:{},off:{},prog:'',src:null,mem:new Map(),
+ worker(){if(this.w)return this.w;this.w=new Worker(URL.createObjectURL(new Blob([LV_WORKER],{type:'text/javascript'})),{type:'module'});
+  this.w.onmessage=e=>{const m=e.data;if(m.type==='prog'){this.prog=m.text;const el=$('#lvprog');if(el)el.textContent=m.text;return}const c=this.cb[m.id];if(!c)return;delete this.cb[m.id];m.err?c.no({code:'local',message:m.err}):c.ok({f:m.f,rate:m.rate})};
+  this.w.onerror=e=>{const err={code:'local',message:(e&&e.message)||'The voice stopped working'};Object.values(this.cb).forEach(c=>c.no(err));this.cb={};try{this.w.terminate()}catch(x){}this.w=null};return this.w},
+ synth(eng,voice,text){return new Promise((ok,no)=>{const id=++this.n;this.cb[id]={ok,no};this.worker().postMessage({id,eng,voice,text})})},
+ key:(eng,voice,text)=>hashKey(eng+':'+voice+'|'+text),
+ get(text,eng,voice,lid){voice=voice||lvVoice(eng);const k=this.key(eng,voice,text);if(this.mem.has(k))return this.mem.get(k);
+  const pr=(async()=>{try{const v=await AudioStore.get(k);if(v)return await decodeClip(v)}catch(e){}const res=await this.synth(eng,voice,text);
+   try{const c=await encodeClip(res.f,res.rate);const L=lid||'voice';await AudioStore.put({k,lid:L,at:Date.now(),...c});const s=AudioStore.stat[L]||(AudioStore.stat[L]={keys:new Set(),size:0});if(!s.keys.has(k)){s.keys.add(k);s.size+=c.size}}catch(e){}return res})();
+  this.mem.set(k,pr);pr.catch(()=>this.mem.delete(k));if(this.mem.size>16)this.mem.delete(this.mem.keys().next().value);return pr},
+ play({f,rate},speed){GemVoice.unlock();const ctx=GemVoice.ctx;if(!ctx)return Promise.reject({code:'local',message:'No audio output'});const buf=ctx.createBuffer(1,f.length,rate);buf.copyToChannel(f,0);
+  return new Promise((ok,no)=>{const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=speed||1;s.connect(ctx.destination);s.onended=()=>{if(this.src===s){this.src=null;ok()}else no({code:'stopped'})};this.src=s;s.start()})},
+ async say(text,eng){const a=await this.get(text,eng,null,PL.lid||R.LS.saving||'');return this.play(a,Speech.rate)},
+ stop(){const s=this.src;this.src=null;try{s&&s.stop()}catch(e){}}};
+/* podcast with two on-device voices */
+async function lvPodLoop(pod,parts,tok,eng){const V=LV_POD[eng],lid='pod:'+pod.id;
+ while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){const ls=parts[PODP.i];
+  for(let j=0;j<ls.length;j++){if(tok!==PODP.tok)return;const l=ls[j],nx=ls[j+1]||(parts[PODP.i+1]||[])[0];const cur=LV.get(l.t,eng,V[l.s],lid);if(nx)LV.get(nx.t,eng,V[nx.s],lid).catch(()=>{});const a=await cur;if(tok!==PODP.tok)return;try{await LV.play(a,Speech.rate)}catch(e){if(e&&e.code==='stopped')return;throw e}}
+  if(tok!==PODP.tok)return;PODP.i++;podBar()}}
+/* voice settings for the new voices */
+function lvSettings(src){const eng=src;return`<label for="vc_lv">Voice</label><select id="vc_lv" data-eng="${eng}">${LV_VOICES[eng].map(([v,l])=>`<option value="${v}" ${lvVoice(eng)===v?'selected':''}>${esc(l)}</option>`).join('')}</select>
+ <p class="sm mut" style="margin:6px 0 0">${eng==='piper'?'A natural voice that runs on your device: free, no limits, and offline after a one-time download of about 60 MB per voice. The podcast uses two voices.':'The most natural free voice, running on your device: free, no limits, and offline after a one-time download of about 90 MB. It is slow to prepare on a phone, so tap <b>Save audio for offline</b> on a lesson first. It prepares in the background, then plays instantly.'}</p>
+ <p class="sm" id="lvprog" style="margin:6px 0 0">${esc(LV.prog)}</p>${LV.off[eng]?`<p class="warn sm" style="margin-top:6px">This voice could not load on this device this time, so another voice is being used. Restart Study Hub to try again.</p>`:''}`}
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='vc_lv'){lsSet('sh_lv_'+t.dataset.eng,t.value);Speech.eng=null;toast('Voice set')}});
 
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.some(x=>x[0]===v)&&v!==view){view=v;render()}});
 render();
