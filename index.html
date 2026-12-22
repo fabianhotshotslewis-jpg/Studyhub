@@ -278,7 +278,7 @@ const PSelf={
    clearTimeout(tm);
    if(r.ok)return r;let j={};try{j=await r.json()}catch(e){}const m=(j.error&&j.error.message)||'',det=JSON.stringify((j.error&&j.error.details)||[]);
    if(r.status===429){if(once)throw{code:'rate_limited',message:m};const daily=/PerDay|per day|daily/i.test(m+det);
-    if(daily){if(mdl!==LITE){this._down[model]=LITE;this.onWait&&this.onWait('switch');continue}throw{code:'daily',message:m}}
+    if(daily&&/tts/i.test(mdl))throw{code:'daily_tts',message:m};if(daily){if(mdl!==LITE){this._down[model]=LITE;this.onWait&&this.onWait('switch');continue}throw{code:'daily',message:m}}
     const rd=(det.match(/"retryDelay":"([\d.]+)s"/)||[])[1];const wait=Math.min(Math.max(rd?(+rd+2)*1000:15000*(a+1),5000),70000);this.onWait&&this.onWait(Math.round(wait/1000));await sleep(wait);continue}
    if(r.status>=500&&a<2&&!once){this.onWait&&this.onWait('slow');await sleep(5000);continue}
    if(r.status===504||r.status===503)throw{code:'timeout',message:m||'Google is busy'};
@@ -582,7 +582,7 @@ const q=s=>encodeURIComponent(s);
 const DBS=s=>[['Google Scholar','https://scholar.google.com/scholar?q='+q(s)],['Semantic Scholar','https://www.semanticscholar.org/search?q='+q(s)],['CORE (free PDFs)','https://core.ac.uk/search?q='+q(s)],['BASE','https://www.base-search.net/Search/Results?lookfor='+q(s)]];
 const ay=a=>a?((String(a.authors||'').split(/,|&| and /)[0]||'').trim().split(' ').pop()+(String(a.authors||'').match(/,|&| and /)?' et al.':'')+' ('+(a.year||'n.d.')+')'):'';
 async function aiJSON(prompt,tier){if(!Platform.hasAI())throw{code:'none'};return Platform.aiJSON(prompt,{tier})}
-function aiErr(e){return e&&e.code==='daily'?'You have used today\'s free Gemini allowance. It resets every 24 hours, so try again tomorrow. For more, turn on billing for your key in Google AI Studio.':e&&e.code==='none'?AIOFF():e&&e.code==='timeout'?'Google took too long to answer ('+(e.message||'time out')+'). Finished parts are saved; tap Write again to carry on.':e&&e.code==='failed'&&e.message?'Google said: '+String(e.message).slice(0,160):e&&e.code==='bad_key'?'Your Gemini key was rejected. Check it in More → Backup & settings.':e&&e.code==='bad_model'?'That AI model name was not found. Pick another in More → Backup & settings.':e&&e.code==='rate_limited'?'Too many AI requests just now. Wait a minute and try again.':e&&e.code==='not_granted'?'The app needs your permission to use Claude. Try again and allow it.':'That did not work this time. Please try again.'}
+function aiErr(e){return e&&e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up (Google allows about 10 voice requests a day on a free key). It resets at 3 am Jamaica time.':e&&e.code==='daily'?'You have used today\'s free Gemini allowance. It resets every 24 hours, so try again tomorrow. For more, turn on billing for your key in Google AI Studio.':e&&e.code==='none'?AIOFF():e&&e.code==='timeout'?'Google took too long to answer ('+(e.message||'time out')+'). Finished parts are saved; tap Write again to carry on.':e&&e.code==='failed'&&e.message?'Google said: '+String(e.message).slice(0,160):e&&e.code==='bad_key'?'Your Gemini key was rejected. Check it in More → Backup & settings.':e&&e.code==='bad_model'?'That AI model name was not found. Pick another in More → Backup & settings.':e&&e.code==='rate_limited'?'Too many AI requests just now. Wait a minute and try again.':e&&e.code==='not_granted'?'The app needs your permission to use Claude. Try again and allow it.':'That did not work this time. Please try again.'}
 let pdfReady=null;
 function loadPdf(){if(pdfReady)return pdfReady;const add=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});const b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
  pdfReady=add(b+'pdf.min.js').then(()=>add(b+'pdf.worker.min.js')).then(()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=b+'pdf.worker.min.js';return window.pdfjsLib}).catch(e=>{pdfReady=null;throw e});return pdfReady}
@@ -1442,7 +1442,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-1400';
+const APP_BUILD=/*BUILD*/'2026.12.22-1413';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1580,10 +1580,10 @@ const Speech={eng:null,ct:null,nat:null,rate:+(lsGet('sh_rate')||1),
  async init(){if(this.eng)return this.eng;
   if(HOST==='claude'&&window.claude&&window.claude.use){try{this.ct=await window.claude.use('tts')}catch(e){}if(this.ct)return this.eng='claude'}
   const src=lsGet('sh_voice_src')||'auto',gemOK=HOST==='self'&&Platform.hasAI()&&(window.AudioContext||window.webkitAudioContext);
-  if(src==='gemini'&&gemOK)return this.eng='gemini';
+  if(src==='gemini'&&gemOK&&!this.noGem)return this.eng='gemini';
   this.nat=nativeTTS();if(this.nat)return this.eng='native';
   if(!window.Capacitor&&'speechSynthesis' in window&&window.SpeechSynthesisUtterance)return this.eng='web';
-  if(HOST==='self'&&Platform.hasAI()&&(window.AudioContext||window.webkitAudioContext))return this.eng='gemini';return null},
+  if(HOST==='self'&&Platform.hasAI()&&!this.noGem&&(window.AudioContext||window.webkitAudioContext))return this.eng='gemini';return null},
  why(){return window.Capacitor?(HOST==='self'?'Read-aloud needs either the newest Study Hub APK (download StudyHub.apk from the newest "Study Hub Android build" on your GitHub Releases page and install it over this one) or your Gemini key in More → Settings & backup.':'Read-aloud is not available here.'):'Read-aloud is not supported on this device or browser.'+(HOST==='self'?' Add your Gemini key in More → Settings & backup to have Gemini read lessons aloud.':'')},
  max(){return this.eng==='web'?220:this.eng==='gemini'?1600:1400},
  say(text){const r=this.rate;
@@ -1613,10 +1613,11 @@ function plBar(){let b=$('#plbar');if(!PL.lid){if(b)b.remove();return}const ls=S
 async function plRun(){const tok=++PL.tok;PL.on=true;plBar();
  while(PL.on&&tok===PL.tok&&PL.i<PL.q.length){const c=PL.q[PL.i];plBar();const card=document.querySelector('.plcur');if(card&&view==='lesson'&&!card.dataset.seen){card.dataset.seen=1;card.scrollIntoView({behavior:'smooth',block:'start'})}
   Speech.prefetch(PL.q[PL.i+1]&&PL.q[PL.i+1].t);
-  try{await Speech.say(c.t)}catch(e){if(tok!==PL.tok)return;if(e&&(e.code==='not_granted'||e.code==='rate_limited'||e.code==='daily'||e.code==='failed'||e.code==='bad_model')){PL.on=false;plBar();return toast(e.code==='rate_limited'?'Voice is busy. Try again in a minute.':e.code==='daily'?aiErr(e):e.code==='not_granted'?'Read-aloud is turned off for this page.':'The voice could not read this part. Try again in a moment.')}if(e&&e.code==='stopped')return}
+  try{await Speech.say(c.t)}catch(e){if(tok!==PL.tok)return;if(Speech.eng==='gemini'&&e&&/daily_tts|rate_limited|failed|bad_model|timeout/.test(e.code||'')){const why=e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up.':'The Gemini voice isn\'t answering.';Speech.noGem=true;Speech.eng=null;const en=await Speech.init();if(tok!==PL.tok)return;if(en){toast(why+' Carrying on with your phone\'s voice; parts you saved still play in the Gemini voice next time.');PL.q=lessonChunks(S.lessons.find(x=>x.id===PL.lid));PL.i=Math.max(0,PL.q.findIndex(x=>x.k===c.k));continue}}if(e&&(e.code==='not_granted'||e.code==='rate_limited'||e.code==='daily'||e.code==='failed'||e.code==='bad_model')){PL.on=false;plBar();return toast(e.code==='rate_limited'?'Voice is busy. Try again in a minute.':e.code==='daily'?aiErr(e):e.code==='not_granted'?'Read-aloud is turned off for this page.':'The voice could not read this part. Try again in a moment.')}if(e&&e.code==='stopped')return}
   if(tok!==PL.tok)return;PL.i++;const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=PL.i;}}
  if(tok===PL.tok){PL.on=false;if(PL.i>=PL.q.length){const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=0;save('lessons')}toast('Finished listening')}plBar()}}
-async function plStart(ls,fromStart){const eng=await Speech.init();if(!eng)return toast(Speech.why());if(eng==='gemini')toast('Using the Gemini voice. Each part takes a few seconds to prepare.');Speech.stop();PL.lid=ls.id;PL.q=lessonChunks(ls);PL.i=fromStart?0:Math.min(ls.listen||0,PL.q.length-1);plRun()}
+function gemChunk(ls){const s=AudioStore.stat[ls.id];return s&&s.size>0?1600:3600}
+async function plStart(ls,fromStart){const eng=await Speech.init();if(!eng)return toast(Speech.why());if(eng==='gemini')toast('Using the Gemini voice. Each part takes a few seconds to prepare.');Speech.stop();PL.lid=ls.id;PL.q=lessonChunks(ls,eng==='gemini'?gemChunk(ls):undefined);PL.i=fromStart?0:Math.min(ls.listen||0,PL.q.length-1);plRun()}
 function plJump(dir){const secs=[...new Set(PL.q.map(x=>x.k))],cur=PL.q[PL.i]?PL.q[PL.i].k:secs[secs.length-1];let si=secs.indexOf(cur)+dir;if(dir<0&&PL.q[PL.i]&&PL.q.findIndex(x=>x.k===cur)<PL.i-1)si+=1;si=Math.max(0,Math.min(secs.length-1,si));PL.i=PL.q.findIndex(x=>x.k===secs[si]);Speech.stop();document.querySelectorAll('[data-seen]').forEach(e=>delete e.dataset.seen);if(PL.on)setTimeout(plRun,120);else plBar()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pl],[data-act="listen"]');if(!t)return;
  if(t.dataset.act==='listen'||t.dataset.pl==='toggle')GemVoice.unlock();
@@ -1663,7 +1664,7 @@ GemVoice.fetch=function(text){const ck='S|'+(lsGet('sh_gem_voice')||'Kore')+'|'+
  this.cache.set(ck,pr);pr.catch(()=>this.cache.delete(ck));if(this.cache.size>8)this.cache.delete(this.cache.keys().next().value);return pr};
 /* save a whole lesson ahead of time */
 async function saveLessonAudio(ls){if(!Platform.hasAI())return toast(AIOFF());if(lsGet('sh_voice_src')!=='gemini'){lsSet('sh_voice_src','gemini');Speech.eng=null}
- const q=lessonChunks(ls,1600);
+ const q=lessonChunks(ls,gemChunk(ls));
  R.LS.saving=ls.id;Platform.onWait=w=>{const e=$('#lsaudio');if(e)e.textContent=w==='switch'?'Switching model…':w==='slow'?'Google is slow, retrying…':`Pausing ${w}s for Gemini's limit…`};
  let done=0;try{await AudioStore.refresh(ls.id);for(const c of q){const k=clipKey(c.t);if(!(AudioStore.stat[ls.id]&&AudioStore.stat[ls.id].keys.has(k)))await GemVoice.fetch(c.t);done++;const e=$('#lsaudio');if(e)e.textContent=`Saving audio… ${done} of ${q.length}`}
   toast('Lesson audio saved. It plays instantly, even offline.')}catch(e){toast(aiErr(e)+(done?` ${done} of ${q.length} parts are saved; tap again to finish.`:''))}
@@ -1673,7 +1674,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act=
  const ls=curLesson();if(!ls)return;
  if(t.dataset.act==='lsaudsave'){GemVoice.unlock();return saveLessonAudio(ls)}
  if(t.dataset.act==='lsauddel'){await AudioStore.delLesson(ls.id);delete AudioStore.stat[ls.id];render();return toast('Saved audio removed for this lesson')}});
-function audioBadge(ls){if(HOST!=='self')return'';const s=AudioStore.stat[ls.id],q=lessonChunks(ls,1600).map(c=>clipKey(c.t)),have=s?q.filter(k=>s.keys.has(k)).length:0,mb=s?(s.size/1048576).toFixed(1):'0';
+function audioBadge(ls){if(HOST!=='self')return'';const s=AudioStore.stat[ls.id],q=lessonChunks(ls,gemChunk(ls)).map(c=>clipKey(c.t)),have=s?q.filter(k=>s.keys.has(k)).length:0,mb=s?(s.size/1048576).toFixed(1):'0';
  if(R.LS.saving===ls.id)return`<span class="sm mut" id="lsaudio">Saving audio…</span>`;
  if(have&&have>=q.length)return`<span class="tag ok">Audio saved · ${mb} MB</span><button class="lnk" data-act="lsauddel">Remove</button>`;
  return`<button class="lnk" data-act="lsaudsave">${have?`Finish saving audio (${have}/${q.length})`:'Save audio for offline'}</button>`}
@@ -2220,10 +2221,10 @@ LESSON: ${ls.title}
 ${lessonSrc(ls,24000)}`,'complex');
   if(!v||!Array.isArray(v.lines)||v.lines.length<4)throw{};const pod={id:uid(),f,date:today(),title:String(v.title||ls.title),lines:v.lines.filter(l=>l&&l.t).map(l=>({s:l.s==='B'?'B':'A',t:String(l.t).replace(/[*#_]/g,'').trim()}))};
   ls.pods=(ls.pods||[]).filter(p=>p.f!==f);ls.pods.push(pod);save('lessons');R.LS.pod=pod.id;toast('Episode ready. Tap play.')}catch(e){toast(aiErr(e))}R.LS.busy='';render()}
-const podParts=pod=>{const out=[];let cur=[],n=0;pod.lines.forEach(l=>{if(n+l.t.length>1100&&cur.length){out.push(cur);cur=[];n=0}cur.push(l);n+=l.t.length});if(cur.length)out.push(cur);return out};
+const podParts=pod=>{const out=[];let cur=[],n=0;pod.lines.forEach(l=>{if(n+l.t.length>3200&&cur.length){out.push(cur);cur=[];n=0}cur.push(l);n+=l.t.length});if(cur.length)out.push(cur);return out};
 const podText=part=>part.map(l=>POD_V[l.s][0]+': '+l.t).join('\n');
 const PODP={id:'',i:0,on:false,tok:0,src:null,saving:''};
-const podTwo=()=>HOST==='self'&&Platform.hasAI()&&!!(window.AudioContext||window.webkitAudioContext);
+const podTwo=()=>HOST==='self'&&Platform.hasAI()&&!Speech.noGem&&!!(window.AudioContext||window.webkitAudioContext);
 async function podAudio(pod,i){const txt=podText(podParts(pod)[i]),k=hashKey('POD|'+txt);
  try{const v=await AudioStore.get(k);if(v)return await decodeClip(v)}catch(e){}
  const model=await GemVoice.pick();const r=await Platform._post(model,{contents:[{role:'user',parts:[{text:'Read this conversation between Maya and Andre aloud as a lively, natural podcast:\n\n'+txt}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{multiSpeakerVoiceConfig:{speakerVoiceConfigs:Object.values(POD_V).map(([n,vn])=>({speaker:n,voiceConfig:{prebuiltVoiceConfig:{voiceName:vn}}}))}}}},false);
@@ -2235,7 +2236,7 @@ async function podPlay(id){const pod=findPod(id);if(!pod)return;if(PODP.id!==id)
  try{if(podTwo()){while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){const{f,rate}=await podAudio(pod,PODP.i);if(tok!==PODP.tok)return;if(PODP.i+1<parts.length)podAudio(pod,PODP.i+1).catch(()=>{});
    const ctx=GemVoice.ctx;if(!ctx)throw{code:'failed'};const buf=ctx.createBuffer(1,f.length,rate);buf.copyToChannel(f,0);await new Promise(ok=>{const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=Speech.rate;s.connect(ctx.destination);s.onended=ok;PODP.src=s;s.start()});if(tok!==PODP.tok)return;PODP.i++;podBar()}}
   else{const eng=await Speech.init();if(!eng)throw{code:'nospeech'};while(PODP.on&&tok===PODP.tok&&PODP.i<parts.length){for(const l of parts[PODP.i]){if(tok!==PODP.tok)return;await Speech.say(POD_V[l.s][0]+'. '+l.t)}PODP.i++;podBar()}}}
- catch(e){if(tok!==PODP.tok)return;PODP.on=false;render();return toast(e&&e.code==='nospeech'?Speech.why():e&&e.code==='stopped'?'Stopped':aiErr(e))}
+ catch(e){if(tok!==PODP.tok)return;if(podTwo()&&e&&/daily_tts|rate_limited|failed|bad_model|timeout/.test(e.code||'')){Speech.noGem=true;Speech.eng=null;toast((e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up.':'The Gemini voice isn\'t answering.')+' Playing with your phone\'s voice instead.');PODP.on=false;return podPlay(id)}PODP.on=false;render();return toast(e&&e.code==='nospeech'?Speech.why():e&&e.code==='stopped'?'Stopped':aiErr(e))}
  if(tok===PODP.tok){PODP.on=false;if(PODP.i>=parts.length){PODP.i=0;toast('Episode finished')}render()}}
 function podStop(){PODP.on=false;PODP.tok++;try{PODP.src&&PODP.src.stop()}catch(e){}PODP.src=null;Speech.stop()}
 function podBar(){const e=$('#podst');const p=findPod(PODP.id);if(e&&p)e.textContent=`Part ${Math.min(PODP.i+1,podParts(p).length)} of ${podParts(p).length}`}
