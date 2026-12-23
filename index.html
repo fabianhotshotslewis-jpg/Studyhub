@@ -1197,6 +1197,7 @@ const _more=R.more;R.more=function(){if(HOST!=='self')return _more().replace('<d
  ${[['quick','Quick tasks'],['default','Everyday tasks'],['complex','Big tasks (plans, synthesis, feedback)']].map(([t,l])=>`<label for="stm_${t}">${l}</label><input id="stm_${t}" data-model="${t}" list="stml" value="${esc(P.model(t))}">`).join('')}
  <datalist id="stml">${T.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><button class="b" data-act="stmodels" style="margin-top:10px">${T.models.length?T.models.length+' models found':'Load the models my key can use'}</button></details>
  <label for="st_y" style="margin-top:14px">YouTube key (optional, shows real videos in Media)</label><input id="st_y" data-yt="1" type="password" autocomplete="off" value="${esc(lsGet('sh_yt'))}" placeholder="YouTube Data API key"></div>
+ <div class="card"><h2>Your role</h2><p class="mut sm">Lessons, quizzes, the tutor, role-plays and podcasts are written around this. Edit it if your job changes.</p><textarea id="st_role" style="min-height:150px">${esc(myRole())}</textarea><div class="row" style="margin-top:10px"><button class="b pri" data-act="rolesave">Save</button><button class="b" data-act="rolereset">Reset</button></div></div>
  ${voiceCard()}
  <div class="card"><h2>App version</h2><p class="mut sm">Version ${esc(APP_BUILD)}. Study Hub checks for updates when you open it and shows an Update now button when there's a new version.</p><button class="b" data-act="updcheck">Check for updates</button></div>
  </div>`+_more().replace(/^<h1>[^<]*<\/h1>/,'')};
@@ -1272,6 +1273,11 @@ R.lesson=function(){const L=R.LS,ls=curLesson(),c=S.courses.find(x=>x.id===(ls?l
  <div id="hlbar" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:8;gap:8px"><button class="b hl" data-act="lshl" style="box-shadow:0 6px 18px rgba(0,0,0,.25)">Highlight</button></div>`};
 const LESSON_JSON=`{"time":"estimated study time, e.g. About 2 hours","objectives":["4 learning objectives"],"overview":"2-3 sentence introduction","sections":[{"heading":"","body":"several paragraphs"}],"example":{"title":"","body":"a worked example or short case with numbers where relevant"},"terms":[{"term":"","meaning":""}],"mistakes":["3-4 common misconceptions or mistakes"],"questions":[{"q":"","a":"model answer, 2-4 sentences"}],"apply":"a short practical task applying this to the student's own projects","books":[{"title":"exact book title","authors":"","year":"","chapters":"which chapters or topics to read for this week","why":"one line"}]}`;
 const BOOKS_RULE='For books: list 3-5 real, well-known books for this topic (core textbooks, professional standards, and any genuinely free open textbooks), preferring the module readings. Only books you are confident exist with that exact title and author; never invent one.';
+/* the learner's own role: every lesson, quiz, tutor and podcast is written around it (Settings → Your role) */
+const ROLE_DEFAULT='a Project Manager at the National Education Trust (NET) in Jamaica, managing several school repair and rehabilitation sites at the same time, each with a different contractor, under the Ministry of Education\'s Hurricane Melissa School Infrastructure Recovery Programme. He works with quantity surveyors, clerks of works, engineers, school principals and boards, reports weekly and monthly on every site, verifies contractor claims, and works under government procurement and audit rules.';
+const myRole=()=>String((S.settings[0]&&S.settings[0].role)||ROLE_DEFAULT).trim().replace(/\.$/,'');
+const whoMe=()=>`The student is ${myRole()}. They are studying a master's programme on their own. Make every lesson useful for THIS job: wherever a topic allows, show how it works when one project manager runs several sites at once with different contractors (multi-site and portfolio coordination, comparing and managing contractor performance, applying the same controls across sites, prioritising scarce time and inspectors, and reporting upward to management, the Ministry and auditors).`;
+const STANDARDS=`CURRENT STANDARDS (verified): the current PMI standard is A Guide to the Project Management Body of Knowledge (PMBOK Guide), Eighth Edition, together with The Standard for Project Management, published by PMI in November 2025 (cite as (PMI, 2025)). It keeps the principles-and-performance-domains basis of the Seventh Edition but simplifies it to be more actionable: six core principles (adopt a holistic view, focus on value, embed quality, lead accountably, integrate sustainability, build empowered teams), seven performance domains, and process guidance reintroduced in a non-prescriptive form as focus areas, with expanded coverage of AI, PMOs and procurement. The Seventh Edition (PMI, 2021) had twelve principles and eight performance domains and dropped the process groups; the Sixth Edition (PMI, 2017) was organised around process groups and knowledge areas. Whenever PMI standards come up, teach from the Eighth Edition as current and explain what changed from the Sixth and Seventh and why it matters in practice. Do not guess the names of the Eighth Edition's performance domains or focus areas: check them with search, and if you cannot confirm them, describe them in general terms.`;
 /* verified background for lesson scenarios (Jamaica Gleaner, Jamaica Observer, JIS, UNICEF reports; as of December 2026) */
 const MELISSA=`HURRICANE MELISSA AND JAMAICA'S SCHOOLS (verified background, as of December 2026):
 - Category 5 Hurricane Melissa made landfall in Jamaica on 28 October 2025; the western parishes were hardest hit (e.g. Westmoreland, St Elizabeth, St James, Hanover, Trelawny, St Ann, Manchester).
@@ -1333,7 +1339,7 @@ async function genLesson(spec){const L=R.LS;if(L.busy==='gen')return toast('A le
  let c,m,topic;if(spec&&spec.topic){c=S.courses.find(x=>x.id===spec.cid)||null;topic=spec.topic}else{c=S.courses.find(x=>x.id===L.cid);m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return;topic=topicName(m.title)}
  if(!Platform.hasAI())return toast(AIOFF());L.busy='gen';L.prog='Starting…';if(m)L.lid='';render();
  const ctx=`${c?`MODULE: ${c.code} ${c.name}\nALL WEEKS: ${c.modules.map((x,i)=>(i+1)+'. '+topicName(x.title)).join('; ')}\nMODULE READINGS: ${S.readings.filter(r=>r.cid===c.id).map(r=>r.ref).join(' | ')||'none'}\n`:''}TOPIC: ${topic}`;
- const who='The student is a practising construction project manager in Jamaica (government school repair projects) studying a master\'s programme on their own, so the material must fully replace a university lecture and seminar.';
+ const who=whoMe()+' The material must fully replace a university lecture and seminar.\n'+STANDARDS;
  const style='Write in clear, rigorous academic English at master\'s level. Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
  try{
   const dk=m?m.id:'any:'+topic.toLowerCase();let dr=lsDrafts()[dk];Platform.onWait=w=>lsProg(w==='slow'?'Google is slow to answer. Trying that part again…':w==='switch'?'Today\'s allowance for the main model is used up. Switching to Gemini Flash-Lite and carrying on…':`Pausing ${w}s for Gemini's free per-minute limit, then carrying on…`);
@@ -1344,7 +1350,7 @@ async function genLesson(spec){const L=R.LS;if(L.busy==='gen')return toast('A le
   const plan=dr?dr.plan:await aiJSON(`You are a senior university lecturer designing one week of a master's module. ${who}
 ${ctx}
 ${litTxt}
-Plan an in-depth lesson that covers the topic comprehensively: foundations and definitions, the main theories and models and who developed them, how they are applied, what the research evidence shows, critical debates and limitations, standards and practice, and the Jamaican/Caribbean public-sector construction context. Do not repeat other weeks' topics in depth.
+Plan an in-depth lesson that covers the topic comprehensively: foundations and definitions, the main theories and models and who developed them, how they are applied, what the research evidence shows, critical debates and limitations, standards and practice, the Jamaican/Caribbean public-sector construction context, and finally a section applying the topic to the student's own job (running several school sites with different contractors at once). Do not repeat other weeks' topics in depth.
 Reply with only JSON: {"time":"estimated study time, e.g. About 4 hours","objectives":["5-6 learning objectives using verbs like evaluate, analyse, apply"],"overview":"introduction of 150-250 words explaining why this topic matters and how the lesson is structured","sections":[{"heading":"","focus":"2-3 sentences on exactly what this section must cover"}]}
 Use 6-8 sections.`,'complex');
   if(!plan||!plan.sections||!plan.sections.length)throw{};
@@ -1357,7 +1363,7 @@ LESSON SECTIONS: ${plan.sections.map((x,k)=>(k+1)+'. '+x.heading).join('; ')}
 WRITE SECTION ${i+1}: ${s.heading}
 MUST COVER: ${s.focus}
 ${litTxt}
-Write 700-1,000 words for this section only. Explain concepts fully as a lecturer would, define terms when first used, present the relevant theories or models and who developed them, summarise what research has found, give the main criticisms or competing views, and show how it applies in practice, including on public construction projects in Jamaica where it genuinely helps (the Hurricane Melissa school recovery below is the student's real working context; refer to it where it fits naturally, without forcing it).\n${MELISSA} Use a short illustrative example where useful. ${cite} ${style} Do not repeat the heading or write an introduction to the whole lesson.`;
+Write 700-1,000 words for this section only. Explain concepts fully as a lecturer would, define terms when first used, present the relevant theories or models and who developed them, summarise what research has found, give the main criticisms or competing views, and show how it applies in practice, including on public construction projects in Jamaica where it genuinely helps. The student's real job: ${myRole()}. Where it fits naturally, show what the idea means for a project manager juggling several sites and contractors at once; the Hurricane Melissa school recovery below is that working context.\n${MELISSA} Use a short illustrative example where useful. ${cite} ${style} Do not repeat the heading or write an introduction to the whole lesson.`;
    let r=null;try{r=await Platform.aiText(prompt,{tier:'complex',search:true})}catch(e){if(e&&(e.code==='bad_key'||e.code==='daily'))throw e;lsProg(`Section ${i+1} is taking long. Writing it again in a lighter way…`);r=await Platform.aiText(prompt.replace('Write 700-1,000 words','Write 600-800 words'),{tier:'default',search:false})}
    secs.push({heading:String(s.heading),body:String(r.text||'').trim(),sources:r.sources||[]});lsDraftSave(dk,dr)}
   lsProg('Writing the Hurricane Melissa scenario…');
@@ -1445,7 +1451,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.23-0001';
+const APP_BUILD=/*BUILD*/'2026.12.23-0031';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1809,7 +1815,7 @@ ${lessonSrc(ls)}`,'default');
 
 /* ---------- 2. catch-up and go-deeper lessons ---------- */
 async function extraLesson(kind,ls){ls=ls||curLesson();if(!ls||!Platform.hasAI())return toast(AIOFF());const mm=modOf(ls.mid),m=mm&&mm.m,c=mm&&mm.c;const L=R.LS;if(L.busy)return toast('Something is already being written');L.busy=kind;render();toast(kind==='catchup'?'Writing your catch-up lesson. About a minute.':'Researching and writing. About 2 minutes.');
- const who='The student is a practising construction project manager in Jamaica (government school repair projects after Hurricane Melissa) studying a master\'s programme on their own.';
+ const who=whoMe()+'\n'+STANDARDS;
  const style='Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
  try{let lit=[],v;
   if(kind==='catchup'){const miss=(m&&m.tqMiss||[]).slice(0,8);
@@ -1993,7 +1999,7 @@ R.tutor=(orig=>function(){const T=R.TU,g=T.guided,ls=g&&S.lessons.find(l=>l.id==
 const _tAsk=tutorAsk;tutorAsk=async function(qs){const T=R.TU,g=T.guided,ls=g&&S.lessons.find(l=>l.id===g.lid);if(!ls)return _tAsk(qs);if(!qs)return;if(!Platform.hasAI())return toast(AIOFF());
  const first=!T.msgs.length;T.msgs.push({role:'user',text:qs});const am={role:'ai',text:'',src:[{label:'Lesson: '+ls.title,go:'lessons'}]};T.msgs.push(am);T.busy=true;render();window.scrollTo(0,document.body.scrollHeight);
  const hist=T.msgs.slice(-14,-2).map(m=>(m.role==='user'?'Student: ':'Tutor: ')+m.text.slice(0,1500)).join('\n');
- const p=`You are a Socratic master's-level tutor running a guided lesson (like Google's Guided Learning). The student is a practising construction project manager in Jamaica. Teach the LESSON below step by step.
+ const p=`You are a Socratic master's-level tutor running a guided lesson (like Google's Guided Learning). The student is ${myRole()}. Teach the LESSON below step by step, using problems from their multi-site, multi-contractor work.
 Rules:
 - ${first?'Start by giving a short study path of 4-6 numbered steps for this lesson, then begin step 1.':'Continue from where the conversation is.'}
 - Each turn: at most 150 words. Explain one idea briefly, or set one short applied problem (use Jamaican school repair situations where they fit), then end with exactly ONE question for the student.
@@ -2071,6 +2077,8 @@ R.notebook=function(){const N=R.NB,it=nbItems(),n=Object.values(N.sel).filter(Bo
  ${N.ask&&N.ask.text?`<div class="card" style="margin-top:10px;background:light-dark(#f4f6ff,#191c30)"><b class="sm">${esc(N.ask.q)}</b><div class="note-body sm" style="margin-top:6px">${esc(N.ask.text)}</div>${(N.ask.src||[]).length?`<p class="sm mut" style="margin:6px 0 0">${N.ask.src.map((s,k)=>`[${k+1}] ${esc(s)}`).join(' · ')}</p>`:''}</div>`:''}</div>
  ${S.nbooks.length?`<div class="card" style="margin-top:12px"><h2>My study guides</h2><ul class="list">${S.nbooks.slice().reverse().map(g=>`<li class="clk" data-act="nbopen" data-id="${g.id}"><span class="sp"><b>${esc(g.title)}</b><br><span class="sm mut">${fmt(g.date)} · ${esc(g.srcs.join(', ').slice(0,90))}</span></span>${ico('chev',18)}</li>`).join('')}</ul></div>`:''}`};
 
+/* ---------- your role ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act="rolesave"],[data-act="rolereset"]');if(!t)return;if(t.dataset.act==='rolereset'){delete SET().role;save('settings');render();return toast('Role reset')}const v=($('#st_role')||{}).value||'';SET().role=v.trim();save('settings');toast('Saved. New lessons will be written for this role.')});
 /* ---------- events for the new features ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.closest('#dform'))return;const d=t.dataset;
  const L=R.LS,ls=view==='lesson'?curLesson():null,mm=ls&&modOf(ls.mid);
@@ -2120,7 +2128,7 @@ Object.assign(ICONS,{cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path
 /* ---------- 1. diagnostic pre-test per module ---------- */
 async function preGen(cid){const c=S.courses.find(x=>x.id===cid);if(!c)return;if(!Platform.hasAI())return toast(AIOFF());if(c.modules.length>12)return toast('Pre-tests are for taught modules of up to 12 weeks');
  R.CO.busy='pre';render();
- try{const v=await aiJSON(`Write a diagnostic pre-test for the master's module ${c.code} ${c.name}, taken BEFORE studying it by an experienced construction project manager in Jamaica. Write exactly 2 multiple-choice questions for each WEEK below, testing master's-level understanding and application of that week's topic (not trivia or definitions alone). Plausible options, exactly one correct. Give "wk": the week number (0-based) each question tests.
+ try{const v=await aiJSON(`Write a diagnostic pre-test for the master's module ${c.code} ${c.name}, taken BEFORE studying it by ${myRole()}. Write exactly 2 multiple-choice questions for each WEEK below, testing master's-level understanding and application of that week's topic (not trivia or definitions alone). Plausible options, exactly one correct. Give "wk": the week number (0-based) each question tests.
 WEEKS: ${c.modules.map((m,i)=>i+'. '+topicName(m.title)).join(' | ')}
 Reply with only JSON: {"questions":[{"type":"mcq","topic":"2-4 word topic","q":"","options":["","","",""],"answer":0,"explain":"why, max 30 words","wk":0}]}`,'default');
   if(!v||!Array.isArray(v.questions)||v.questions.length<c.modules.length)throw{};v.questions=v.questions.filter(x=>x.type==='mcq'&&+x.wk>=0&&+x.wk<c.modules.length);
@@ -2223,7 +2231,7 @@ R.calendar=function(){const K=R.CAL,[y,mo]=K.m.split('-').map(Number),first=K.m+
 const POD_FMT={brief:['Brief','about 4 minutes','600-750 words covering the essentials of the lesson and why they matter'],critique:['Critique','about 7 minutes','1000-1200 words in which the two hosts critically examine the lesson: strengths and weaknesses of the main models, what the evidence supports, and what practitioners get wrong'],debate:['Debate','about 8 minutes','1100-1300 words in which the hosts take opposite sides on the most contested question in the lesson, argue it out with evidence, then agree where the evidence points']};
 const POD_V={A:['Maya','Kore'],B:['Andre','Charon']};
 async function podGen(ls,f){if(!Platform.hasAI())return toast(AIOFF());R.LS.busy='pod:'+f;render();
- try{const v=await aiJSON(`Write the script for a two-host educational podcast episode about this master's lesson, for a construction project manager in Jamaica. Hosts: Maya (A), a lecturer, and Andre (B), an experienced project manager. Format: ${POD_FMT[f][0]}: ${POD_FMT[f][2]}.
+ try{const v=await aiJSON(`Write the script for a two-host educational podcast episode about this master's lesson, for this listener: ${myRole()}. Bring in what the ideas mean for managing several sites and contractors at once. Hosts: Maya (A), a lecturer, and Andre (B), an experienced project manager. Format: ${POD_FMT[f][0]}: ${POD_FMT[f][2]}.
 Make it a natural conversation: questions, examples, brief disagreements, plain spoken English. Use only ideas in the LESSON; you may name a theory's originators but do not invent statistics, studies or quotations, and give no (Author, Year) references. Where it fits, use school repair after Hurricane Melissa as the example. Alternate speakers; each line at most 80 words. Start with a one-line welcome naming the topic; end with a 3-point takeaway.
 Reply with only JSON: {"title":"episode title","lines":[{"s":"A","t":""}]}
 LESSON: ${ls.title}
