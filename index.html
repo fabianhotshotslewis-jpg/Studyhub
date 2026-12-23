@@ -34,7 +34,7 @@ nav.tabs button{flex:none;background:none;border:0;color:#cfd5ff;font:inherit;fo
 nav.tabs button[aria-current=true]{background:var(--bg);color:var(--ink)}
 @media(min-width:701px){nav.tabs{gap:6px}nav.tabs button{flex:1 1 0;justify-content:center;font-size:17px;padding:13px 10px}}
 main{max-width:1180px;margin:0 auto;padding:20px max(4vw,16px) 110px}
-@media(min-width:900px){main{max-width:1800px}main[data-v=lesson],main[data-v=tutor],main[data-v=roleplay]{max-width:1180px}}
+@media(min-width:900px){main{max-width:1800px}main[data-view=lesson],main[data-view=tutor],main[data-view=roleplay]{max-width:1180px}}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}
@@ -1460,7 +1460,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.23-0101';
+const APP_BUILD=/*BUILD*/'2026.12.23-0107';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1794,7 +1794,7 @@ const normT=s=>String(s||'').toLowerCase().replace(/[‘’]/g,"'").replace(/[�
 function quoteIn(quote,src){const qn=normT(quote),sn=typeof src==='string'?normT(src):src;if(qn.length<12)return false;if(sn.includes(qn))return true;const w=qn.split(' ');if(w.length<4)return false;let hit=0,n=0;for(let i=0;i+3<=w.length;i++){n++;if(sn.includes(w.slice(i,i+3).join(' ')))hit++}return n&&hit/n>=0.85}
 
 /* completion dates, kept automatically so pace can be measured */
-const _render=render;render=function(){let ch=false;S.courses.forEach(c=>c.modules.forEach(m=>{if(m.done&&!m.doneAt){m.doneAt=today();ch=true}else if(!m.done&&m.doneAt){delete m.doneAt;ch=true}}));if(ch)try{localStorage.setItem('studyhub',JSON.stringify({...S,_sample:isSample}))}catch(e){}const ap=document.getElementById('app');if(ap)ap.dataset.v=view;_render()};
+const _render=render;render=function(){let ch=false;S.courses.forEach(c=>c.modules.forEach(m=>{if(m.done&&!m.doneAt){m.doneAt=today();ch=true}else if(!m.done&&m.doneAt){delete m.doneAt;ch=true}}));if(ch)try{localStorage.setItem('studyhub',JSON.stringify({...S,_sample:isSample}))}catch(e){}const ap=document.getElementById('app');if(ap){delete ap.dataset.v;ap.dataset.view=view}_render()};
 
 /* ---------- 1. completion rules on each lesson ---------- */
 function lessonGate(ls,m){const g=gate(m),d=ls.data||{},nq=(d.questions||[]).length,seen=(m.qs||[]).length,kids=S.lessons.filter(l=>l.parent===ls.id),L=R.LS;
