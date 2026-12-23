@@ -1445,7 +1445,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.22-2338';
+const APP_BUILD=/*BUILD*/'2026.12.23-0001';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1601,7 +1601,7 @@ const Speech={eng:null,ct:null,nat:null,rate:+(lsGet('sh_rate')||1),
  prefetch(text){if(this.eng==='gemini'&&text)GemVoice.fetch(text).catch(()=>{});if((this.eng==='piper'||this.eng==='kokoro')&&text)LV.get(text,this.eng,null,PL.lid||'').catch(()=>{})},
  stop(){try{LV.stop()}catch(e){}try{if(this.eng==='claude')this.ct.stop();else if(this.eng==='gemini')GemVoice.stop();else if(this.eng==='native')this.nat.stop();else if(this.eng==='web')speechSynthesis.cancel()}catch(e){}}};
 const PL={lid:'',q:[],i:0,on:false,tok:0};
-function lessonChunks(ls,maxOv){const d=ls.data,out=[],add=(k,label,txt)=>{txt=String(txt||'').replace(/\s+/g,' ').trim();if(!txt)return;const max=maxOv||Speech.max(),sents=txt.match(/[^.!?;:]+[.!?;:]*\s*/g)||[txt];let cur='';sents.forEach(s=>{if((cur+s).length>max&&cur){out.push({k,label,t:cur.trim()});cur=''}while(s.length>max){out.push({k,label,t:s.slice(0,max)});s=s.slice(max)}cur+=s});if(cur.trim())out.push({k,label,t:cur.trim()})};
+function lessonChunks(ls,maxOv){const d=ls.data,out=[],add=(k,label,txt)=>{txt=String(txt||'').replace(/\s+/g,' ').trim();if(!txt)return;const max=maxOv||Speech.max(),sents=txt.match(/[^.!?;:]+[.!?;:]*\s*/g)||[txt];let cur='';sents.forEach(s=>{if((cur+s).length>max&&cur){out.push({k,label,t:cur.trim()});cur=''}if(s.length>max){const bits=[];s.split(/(?<=[,;:—])\s+/).forEach(pc=>{if(pc.length<=max)return bits.push(pc);let w='';pc.split(' ').forEach(x=>{if((w+' '+x).trim().length>max&&w){bits.push(w);w=''}w=(w+' '+x).trim()});if(w)bits.push(w)});bits.forEach(b=>{if((cur+' '+b).trim().length>max&&cur.trim()){out.push({k,label,t:cur.trim()});cur=''}cur=(cur+' '+b).trim()+' '});return}cur+=s});if(cur.trim())out.push({k,label,t:cur.trim()})};
  add('ov','Introduction',ls.title+'. '+(d.overview||''));
  (d.sections||[]).forEach((s,k)=>add('s'+k,s.heading,`Section ${k+1}. ${s.heading}. ${s.body}`));
  if(d.example)add('ex',d.example.melissa?'Hurricane Melissa scenario':'Worked example',(d.example.melissa?'Scenario. ':'Worked example. ')+d.example.title+'. '+d.example.body);
@@ -1613,13 +1613,13 @@ function lessonChunks(ls,maxOv){const d=ls.data,out=[],add=(k,label,txt)=>{txt=S
 function plBar(){let b=$('#plbar');if(!PL.lid){if(b)b.remove();return}const ls=S.lessons.find(x=>x.id===PL.lid);if(!ls){PL.lid='';return plBar()}
  if(!b){b=document.createElement('div');b.id='plbar';document.body.appendChild(b)}
  const c=PL.q[PL.i],secs=[...new Set(PL.q.map(x=>x.k))],si=c?secs.indexOf(c.k):0;
- const html=`<div class="plin"><button class="plt" data-pl="open" aria-label="Open lesson"><b>${esc(ls.title)}</b><span>${c?esc(c.label)+' · part '+(si+1)+' of '+secs.length:'Finished'}</span><i style="width:${PL.q.length?Math.round(PL.i/PL.q.length*100):0}%"></i></button>
+ const html=`<div class="plin"><button class="plt" data-pl="open" aria-label="Open lesson"><b>${esc(ls.title)}</b><span>${c?esc(c.label)+' · part '+(si+1)+' of '+secs.length+(PL.prep&&PL.on?' · preparing voice…':''):'Finished'}</span><i style="width:${PL.q.length?Math.round(PL.i/PL.q.length*100):0}%"></i></button>
  <button class="plb" data-pl="prev" aria-label="Previous section">${ico('back',20)}</button><button class="plb pp" data-pl="toggle" aria-label="${PL.on?'Pause':'Play'}">${PL.on?'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>':ico('play',22)}</button><button class="plb" data-pl="next" aria-label="Next section">${ico('chev',20)}</button>
  <button class="plb rt" data-pl="rate" aria-label="Speed">${Speech.rate}×</button><button class="plb" data-pl="close" aria-label="Close player">✕</button></div>`;if(b._h!==html){b._h=html;b.innerHTML=html}
  document.querySelectorAll('.plcur').forEach(e=>e.classList.remove('plcur'));if(c&&view==='lesson'&&curLesson()&&curLesson().id===PL.lid){const el=document.querySelector(`[data-hsec="${c.k}"]`)||document.querySelector(`[data-pls="${c.k}"]`);const card=el&&(el.closest('.card')||el);if(card)card.classList.add('plcur')}}
 async function plRun(){const tok=++PL.tok;PL.on=true;plBar();
  while(PL.on&&tok===PL.tok&&PL.i<PL.q.length){const c=PL.q[PL.i];plBar();const card=document.querySelector('.plcur');if(card&&view==='lesson'&&!card.dataset.seen){card.dataset.seen=1;card.scrollIntoView({behavior:'smooth',block:'start'})}
-  Speech.prefetch(PL.q[PL.i+1]&&PL.q[PL.i+1].t);
+  Speech.prefetch(PL.q[PL.i+1]&&PL.q[PL.i+1].t);if(['piper','kokoro'].includes(Speech.eng))Speech.prefetch(PL.q[PL.i+2]&&PL.q[PL.i+2].t);
   try{await Speech.say(c.t)}catch(e){if(tok!==PL.tok)return;if((Speech.eng==='piper'||Speech.eng==='kokoro')&&e&&e.code==='local'){LV.off[Speech.eng]=true;Speech.eng=null;const en=await Speech.init();if(tok!==PL.tok)return;if(en){toast('The Study Hub voice could not load ('+String(e.message||'').slice(0,80)+'). Carrying on with another voice.');PL.q=lessonChunks(S.lessons.find(x=>x.id===PL.lid));PL.i=Math.max(0,PL.q.findIndex(x=>x.k===c.k));continue}}if(Speech.eng==='gemini'&&e&&/daily_tts|rate_limited|failed|bad_model|timeout/.test(e.code||'')){const why=e.code==='daily_tts'?'Today\'s free Gemini voice allowance is used up.':'The Gemini voice isn\'t answering.';Speech.noGem=true;Speech.eng=null;const en=await Speech.init();if(tok!==PL.tok)return;if(en){toast(why+' Carrying on with your phone\'s voice; parts you saved still play in the Gemini voice next time.');PL.q=lessonChunks(S.lessons.find(x=>x.id===PL.lid));PL.i=Math.max(0,PL.q.findIndex(x=>x.k===c.k));continue}}if(e&&(e.code==='not_granted'||e.code==='rate_limited'||e.code==='daily'||e.code==='failed'||e.code==='bad_model')){PL.on=false;plBar();return toast(e.code==='rate_limited'?'Voice is busy. Try again in a minute.':e.code==='daily'?aiErr(e):e.code==='not_granted'?'Read-aloud is turned off for this page.':'The voice could not read this part. Try again in a moment.')}if(e&&e.code==='stopped')return}
   if(tok!==PL.tok)return;PL.i++;const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=PL.i;}}
  if(tok===PL.tok){PL.on=false;if(PL.i>=PL.q.length){const ls=S.lessons.find(x=>x.id===PL.lid);if(ls){ls.listen=0;save('lessons')}toast('Finished listening')}plBar()}}
@@ -2359,7 +2359,7 @@ const LV={w:null,n:0,cb:{},off:{},prog:'',src:null,mem:new Map(),
   this.mem.set(k,pr);pr.catch(()=>this.mem.delete(k));if(this.mem.size>16)this.mem.delete(this.mem.keys().next().value);return pr},
  play({f,rate},speed){GemVoice.unlock();const ctx=GemVoice.ctx;if(!ctx)return Promise.reject({code:'local',message:'No audio output'});const buf=ctx.createBuffer(1,f.length,rate);buf.copyToChannel(f,0);
   return new Promise((ok,no)=>{const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=speed||1;s.connect(ctx.destination);s.onended=()=>{if(this.src===s){this.src=null;ok()}else no({code:'stopped'})};this.src=s;s.start()})},
- async say(text,eng){const a=await this.get(text,eng,null,PL.lid||R.LS.saving||'');return this.play(a,Speech.rate)},
+ async say(text,eng){PL.prep=true;plBar();let a;try{a=await this.get(text,eng,null,PL.lid||R.LS.saving||'')}finally{PL.prep=false;plBar()}return this.play(a,Speech.rate)},
  stop(){const s=this.src;this.src=null;try{s&&s.stop()}catch(e){}}};
 /* podcast with two on-device voices */
 async function lvPodLoop(pod,parts,tok,eng){const V=LV_POD[eng],lid='pod:'+pod.id;
