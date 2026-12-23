@@ -1276,7 +1276,9 @@ const BOOKS_RULE='For books: list 3-5 real, well-known books for this topic (cor
 /* the learner's own role: every lesson, quiz, tutor and podcast is written around it (Settings → Your role) */
 const ROLE_DEFAULT='a Project Manager at the National Education Trust (NET) in Jamaica, managing several school repair and rehabilitation sites at the same time, each with a different contractor, under the Ministry of Education\'s Hurricane Melissa School Infrastructure Recovery Programme. He works with quantity surveyors, clerks of works, engineers, school principals and boards, reports weekly and monthly on every site, verifies contractor claims, and works under government procurement and audit rules.';
 const myRole=()=>String((S.settings[0]&&S.settings[0].role)||ROLE_DEFAULT).trim().replace(/\.$/,'');
-const whoMe=()=>`The student is ${myRole()}. They are studying a master's programme on their own. Make every lesson useful for THIS job: wherever a topic allows, show how it works when one project manager runs several sites at once with different contractors (multi-site and portfolio coordination, comparing and managing contractor performance, applying the same controls across sites, prioritising scarce time and inspectors, and reporting upward to management, the Ministry and auditors).\n${JA_PUBLIC}`;
+const goalOf=c=>c&&c.goal?String(c.goal).trim().replace(/\.$/,''):'';
+const fitText=c=>goalOf(c)?'what the idea means for the senior public sector roles the student is aiming for, with examples from across the Jamaican public sector':'what the idea means for a project manager juggling several sites and contractors at once';
+const whoMe=c=>goalOf(c)?`The student currently works as ${myRole()} (background only: do not make every example about this job). WHY THEY ARE STUDYING THIS PROGRAMME: ${goalOf(c)}. They are studying it on their own. Choose examples that serve that goal: draw them from across the Jamaican public sector (ministries and departments, executive agencies, public bodies and state enterprises, municipal corporations), write from the senior manager's seat (policy, strategy, budgets, people, governance, and accountability to Parliament and the public), and use their current job as one example among many, only where it genuinely fits.\n${JA_PUBLIC}`:`The student is ${myRole()}. They are studying a master's programme on their own. Make every lesson useful for THIS job: wherever a topic allows, show how it works when one project manager runs several sites at once with different contractors (multi-site and portfolio coordination, comparing and managing contractor performance, applying the same controls across sites, prioritising scarce time and inspectors, and reporting upward to management, the Ministry and auditors).\n${JA_PUBLIC}`;
 const JA_PUBLIC=`JAMAICAN PUBLIC SECTOR CONTEXT (verified). Make every lesson relatable to the Jamaican public sector: use Jamaican institutions, laws, situations and examples in explanations, worked examples and questions wherever they fit, then compare with international practice. Never invent a Jamaican law, section number, institution, statistic or case; use search to confirm anything more specific than this list.
 - Public procurement: the Public Procurement Act 2015 (as amended), the Public Procurement Regulations 2018 and the Public Procurement (Reconsideration and Review) Regulations 2018; the Office of Public Procurement Policy in the Ministry of Finance and the Public Service; the Public Procurement Commission. Emergency procurement is exempt from the usual competitive methods but not from the principles of lawfulness, transparency, accountability, fiscal responsibility, integrity and value for money.
 - Financial management and accountability: the Financial Administration and Audit Act (accounting officers, the Auditor General's responsibilities); the Public Bodies Management and Accountability Act (governance of public bodies); the Auditor General's Department; Parliament's Public Accounts Committee.
@@ -1346,7 +1348,7 @@ async function genLesson(spec){const L=R.LS;if(L.busy==='gen')return toast('A le
  let c,m,topic;if(spec&&spec.topic){c=S.courses.find(x=>x.id===spec.cid)||null;topic=spec.topic}else{c=S.courses.find(x=>x.id===L.cid);m=c&&c.modules.find(x=>x.id===L.mid);if(!m)return;topic=topicName(m.title)}
  if(!Platform.hasAI())return toast(AIOFF());L.busy='gen';L.prog='Starting…';if(m)L.lid='';render();
  const ctx=`${c?`MODULE: ${c.code} ${c.name}\nALL WEEKS: ${c.modules.map((x,i)=>(i+1)+'. '+topicName(x.title)).join('; ')}\nMODULE READINGS: ${S.readings.filter(r=>r.cid===c.id).map(r=>r.ref).join(' | ')||'none'}\n`:''}TOPIC: ${topic}`;
- const who=whoMe()+' The material must fully replace a university lecture and seminar.\n'+STANDARDS;
+ const who=whoMe(c)+' The material must fully replace a university lecture and seminar.\n'+STANDARDS;
  const style='Write in clear, rigorous academic English at master\'s level. Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
  try{
   const dk=m?m.id:'any:'+topic.toLowerCase();let dr=lsDrafts()[dk];Platform.onWait=w=>lsProg(w==='slow'?'Google is slow to answer. Trying that part again…':w==='switch'?'Today\'s allowance for the main model is used up. Switching to Gemini Flash-Lite and carrying on…':`Pausing ${w}s for Gemini's free per-minute limit, then carrying on…`);
@@ -1357,7 +1359,7 @@ async function genLesson(spec){const L=R.LS;if(L.busy==='gen')return toast('A le
   const plan=dr?dr.plan:await aiJSON(`You are a senior university lecturer designing one week of a master's module. ${who}
 ${ctx}
 ${litTxt}
-Plan an in-depth lesson that covers the topic comprehensively: foundations and definitions, the main theories and models and who developed them, how they are applied, what the research evidence shows, critical debates and limitations, standards and practice, the Jamaican public-sector context (laws, institutions and real situations from the list below), and finally a section applying the topic to the student's own job (running several school sites with different contractors at once). Do not repeat other weeks' topics in depth.
+Plan an in-depth lesson that covers the topic comprehensively: foundations and definitions, the main theories and models and who developed them, how they are applied, what the research evidence shows, critical debates and limitations, standards and practice, the Jamaican public-sector context (laws, institutions and real situations from the list below), and finally a section applying the topic to ${goalOf(c)?'the senior roles the student is aiming for (see WHY THEY ARE STUDYING)':'the student\'s own job (running several school sites with different contractors at once)'}. Do not repeat other weeks' topics in depth.
 Reply with only JSON: {"time":"estimated study time, e.g. About 4 hours","objectives":["5-6 learning objectives using verbs like evaluate, analyse, apply"],"overview":"introduction of 150-250 words explaining why this topic matters and how the lesson is structured","sections":[{"heading":"","focus":"2-3 sentences on exactly what this section must cover"}]}
 Use 6-8 sections.`,'complex');
   if(!plan||!plan.sections||!plan.sections.length)throw{};
@@ -1370,7 +1372,7 @@ LESSON SECTIONS: ${plan.sections.map((x,k)=>(k+1)+'. '+x.heading).join('; ')}
 WRITE SECTION ${i+1}: ${s.heading}
 MUST COVER: ${s.focus}
 ${litTxt}
-Write 700-1,000 words for this section only. Explain concepts fully as a lecturer would, define terms when first used, present the relevant theories or models and who developed them, summarise what research has found, give the main criticisms or competing views, and show how it applies in practice, including on public construction projects in Jamaica where it genuinely helps. The student's real job: ${myRole()}. Where it fits naturally, show what the idea means for a project manager juggling several sites and contractors at once; the Hurricane Melissa school recovery below is that working context.\n${MELISSA} Use a short illustrative example where useful. ${cite} ${style} Do not repeat the heading or write an introduction to the whole lesson.`;
+Write 700-1,000 words for this section only. Explain concepts fully as a lecturer would, define terms when first used, present the relevant theories or models and who developed them, summarise what research has found, give the main criticisms or competing views, and show how it applies in practice, including on public construction projects in Jamaica where it genuinely helps. Where it fits naturally, show ${fitText(c)}; the Hurricane Melissa school recovery below is part of the student's working context.\n${MELISSA} Use a short illustrative example where useful. ${cite} ${style} Do not repeat the heading or write an introduction to the whole lesson.`;
    let r=null;try{r=await Platform.aiText(prompt,{tier:'complex',search:true})}catch(e){if(e&&(e.code==='bad_key'||e.code==='daily'))throw e;lsProg(`Section ${i+1} is taking long. Writing it again in a lighter way…`);r=await Platform.aiText(prompt.replace('Write 700-1,000 words','Write 600-800 words'),{tier:'default',search:false})}
    secs.push({heading:String(s.heading),body:String(r.text||'').trim(),sources:r.sources||[]});lsDraftSave(dk,dr)}
   lsProg('Writing the Hurricane Melissa scenario…');
@@ -1458,7 +1460,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='lsany')return;e.prevent
 document.addEventListener('change',e=>{if(e.target.id==='rdpage'){R.RD.page=+e.target.value||1;rdDraw()}});
 
 /* ---------- update check (self-hosted app) ---------- */
-const APP_BUILD=/*BUILD*/'2026.12.23-0053';
+const APP_BUILD=/*BUILD*/'2026.12.23-0101';
 let updState='';
 async function checkUpdate(manual){if(HOST!=='self')return;try{
  const u=window.shDesktop?'https://raw.githubusercontent.com/fabianhotshotslewis-jpg/Studyhub/main/index.html?t='+Date.now():'index.html?t='+Date.now();
@@ -1822,7 +1824,7 @@ ${lessonSrc(ls)}`,'default');
 
 /* ---------- 2. catch-up and go-deeper lessons ---------- */
 async function extraLesson(kind,ls){ls=ls||curLesson();if(!ls||!Platform.hasAI())return toast(AIOFF());const mm=modOf(ls.mid),m=mm&&mm.m,c=mm&&mm.c;const L=R.LS;if(L.busy)return toast('Something is already being written');L.busy=kind;render();toast(kind==='catchup'?'Writing your catch-up lesson. About a minute.':'Researching and writing. About 2 minutes.');
- const who=whoMe()+'\n'+STANDARDS;
+ const who=whoMe(c)+'\n'+STANDARDS;
  const style='Plain text only: short paragraphs, dash bullets allowed, no markdown symbols like # or **.';
  try{let lit=[],v;
   if(kind==='catchup'){const miss=(m&&m.tqMiss||[]).slice(0,8);
@@ -2006,7 +2008,8 @@ R.tutor=(orig=>function(){const T=R.TU,g=T.guided,ls=g&&S.lessons.find(l=>l.id==
 const _tAsk=tutorAsk;tutorAsk=async function(qs){const T=R.TU,g=T.guided,ls=g&&S.lessons.find(l=>l.id===g.lid);if(!ls)return _tAsk(qs);if(!qs)return;if(!Platform.hasAI())return toast(AIOFF());
  const first=!T.msgs.length;T.msgs.push({role:'user',text:qs});const am={role:'ai',text:'',src:[{label:'Lesson: '+ls.title,go:'lessons'}]};T.msgs.push(am);T.busy=true;render();window.scrollTo(0,document.body.scrollHeight);
  const hist=T.msgs.slice(-14,-2).map(m=>(m.role==='user'?'Student: ':'Tutor: ')+m.text.slice(0,1500)).join('\n');
- const p=`You are a Socratic master's-level tutor running a guided lesson (like Google's Guided Learning). The student is ${myRole()}. Teach the LESSON below step by step, using problems from their multi-site, multi-contractor work and the Jamaican public sector (procurement rules, audit, accountability to the Ministry and Parliament).
+ const p=`You are a Socratic master's-level tutor running a guided lesson (like Google's Guided Learning). ${whoMe(S.courses.find(x=>x.id===ls.cid))}
+Teach the LESSON below step by step, using applied problems from the Jamaican public sector.
 Rules:
 - ${first?'Start by giving a short study path of 4-6 numbered steps for this lesson, then begin step 1.':'Continue from where the conversation is.'}
 - Each turn: at most 150 words. Explain one idea briefly, or set one short applied problem (use Jamaican school repair situations where they fit), then end with exactly ONE question for the student.
@@ -2084,6 +2087,12 @@ R.notebook=function(){const N=R.NB,it=nbItems(),n=Object.values(N.sel).filter(Bo
  ${N.ask&&N.ask.text?`<div class="card" style="margin-top:10px;background:light-dark(#f4f6ff,#191c30)"><b class="sm">${esc(N.ask.q)}</b><div class="note-body sm" style="margin-top:6px">${esc(N.ask.text)}</div>${(N.ask.src||[]).length?`<p class="sm mut" style="margin:6px 0 0">${N.ask.src.map((s,k)=>`[${k+1}] ${esc(s)}`).join(' · ')}</p>`:''}</div>`:''}</div>
  ${S.nbooks.length?`<div class="card" style="margin-top:12px"><h2>My study guides</h2><ul class="list">${S.nbooks.slice().reverse().map(g=>`<li class="clk" data-act="nbopen" data-id="${g.id}"><span class="sp"><b>${esc(g.title)}</b><br><span class="sm mut">${fmt(g.date)} · ${esc(g.srcs.join(', ').slice(0,90))}</span></span>${ico('chev',18)}</li>`).join('')}</ul></div>`:''}`};
 
+/* ---------- what each programme is for ---------- */
+const progKey=c=>c.prog||(progMod(c)?'__msc':'__'+c.id);
+const progCourses=c=>S.courses.filter(x=>progKey(x)===progKey(c));
+function goalCard(c){const g=goalOf(c),nm=c.prog||(progMod(c)?PROGRAMME.name:c.name);return`<div class="card" style="margin-top:12px"><h2>What this programme is for</h2><p class="sm mut" style="margin:4px 0 6px">${esc(nm)}. Lessons choose their examples to serve this. Leave it blank to tie every lesson to your current job instead.</p><textarea id="goal_t" placeholder="e.g. To move into senior leadership in the Jamaican public sector">${esc(g)}</textarea><div class="row" style="margin-top:8px"><button class="b" data-act="goalsave" data-c="${c.id}">Save for all ${progCourses(c).length} module${progCourses(c).length>1?'s':''}</button></div></div>`}
+R.course=(orig=>function(){const h=orig(),c=S.courses.find(x=>x.id===R.CO.id);if(!c)return h;return h.replace('<div class="card" style="margin-top:12px"><h2>Topics</h2>',goalCard(c)+'<div class="card" style="margin-top:12px"><h2>Topics</h2>')})(R.course);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act="goalsave"]');if(!t)return;const c=S.courses.find(x=>x.id===t.dataset.c);if(!c)return;const v=(($('#goal_t')||{}).value||'').trim();progCourses(c).forEach(x=>x.goal=v);save('courses');render();toast(v?'Saved. New lessons in this programme will aim at this.':'Cleared. Lessons will use your current job.')});
 /* ---------- your role ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act="rolesave"],[data-act="rolereset"]');if(!t)return;if(t.dataset.act==='rolereset'){delete SET().role;save('settings');render();return toast('Role reset')}const v=($('#st_role')||{}).value||'';SET().role=v.trim();save('settings');toast('Saved. New lessons will be written for this role.')});
 /* ---------- events for the new features ---------- */
@@ -2135,7 +2144,8 @@ Object.assign(ICONS,{cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path
 /* ---------- 1. diagnostic pre-test per module ---------- */
 async function preGen(cid){const c=S.courses.find(x=>x.id===cid);if(!c)return;if(!Platform.hasAI())return toast(AIOFF());if(c.modules.length>12)return toast('Pre-tests are for taught modules of up to 12 weeks');
  R.CO.busy='pre';render();
- try{const v=await aiJSON(`Write a diagnostic pre-test for the master's module ${c.code} ${c.name}, taken BEFORE studying it by ${myRole()}. Write exactly 2 multiple-choice questions for each WEEK below, testing master's-level understanding and application of that week's topic (not trivia or definitions alone). Plausible options, exactly one correct. Give "wk": the week number (0-based) each question tests.
+ try{const v=await aiJSON(`Write a diagnostic pre-test for the master's module ${c.code} ${c.name}, taken BEFORE studying it by the student described here. ${whoMe(c)}
+ Write exactly 2 multiple-choice questions for each WEEK below, testing master's-level understanding and application of that week's topic (not trivia or definitions alone). Plausible options, exactly one correct. Give "wk": the week number (0-based) each question tests.
 WEEKS: ${c.modules.map((m,i)=>i+'. '+topicName(m.title)).join(' | ')}
 Reply with only JSON: {"questions":[{"type":"mcq","topic":"2-4 word topic","q":"","options":["","","",""],"answer":0,"explain":"why, max 30 words","wk":0}]}`,'default');
   if(!v||!Array.isArray(v.questions)||v.questions.length<c.modules.length)throw{};v.questions=v.questions.filter(x=>x.type==='mcq'&&+x.wk>=0&&+x.wk<c.modules.length);
@@ -2238,7 +2248,7 @@ R.calendar=function(){const K=R.CAL,[y,mo]=K.m.split('-').map(Number),first=K.m+
 const POD_FMT={brief:['Brief','about 4 minutes','600-750 words covering the essentials of the lesson and why they matter'],critique:['Critique','about 7 minutes','1000-1200 words in which the two hosts critically examine the lesson: strengths and weaknesses of the main models, what the evidence supports, and what practitioners get wrong'],debate:['Debate','about 8 minutes','1100-1300 words in which the hosts take opposite sides on the most contested question in the lesson, argue it out with evidence, then agree where the evidence points']};
 const POD_V={A:['Maya','Kore'],B:['Andre','Charon']};
 async function podGen(ls,f){if(!Platform.hasAI())return toast(AIOFF());R.LS.busy='pod:'+f;render();
- try{const v=await aiJSON(`Write the script for a two-host educational podcast episode about this master's lesson, for this listener: ${myRole()}. Bring in what the ideas mean for managing several sites and contractors at once, using Jamaican public sector examples (do not invent laws or statistics). Hosts: Maya (A), a lecturer, and Andre (B), an experienced project manager. Format: ${POD_FMT[f][0]}: ${POD_FMT[f][2]}.
+ try{const v=await aiJSON(`Write the script for a two-host educational podcast episode about this master's lesson. ${whoMe(S.courses.find(x=>x.id===ls.cid))} Hosts: Maya (A), a lecturer, and Andre (B), an experienced project manager. Format: ${POD_FMT[f][0]}: ${POD_FMT[f][2]}.
 Make it a natural conversation: questions, examples, brief disagreements, plain spoken English. Use only ideas in the LESSON; you may name a theory's originators but do not invent statistics, studies or quotations, and give no (Author, Year) references. Where it fits, use school repair after Hurricane Melissa as the example. Alternate speakers; each line at most 80 words. Start with a one-line welcome naming the topic; end with a 3-point takeaway.
 Reply with only JSON: {"title":"episode title","lines":[{"s":"A","t":""}]}
 LESSON: ${ls.title}
@@ -2391,20 +2401,21 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-vsrc]'))setTime
 
 /* ================= Course builder: design a whole programme for any subject ================= */
 Object.assign(ICONS,{build:'<path d="M4 20h16"/><path d="M6 20V10l6-5 6 5v10"/><path d="M10 20v-5h4v5"/>'});
-R.BU={name:'',mods:'',weeks:6,start:'',busy:false,prog:'',plan:null,err:''};
+const MPA_GOAL='To move up into senior leadership in the Jamaican public sector (director, head of an agency or public body, permanent secretary track): leading organisations, people, budgets and policy, with my NET project management experience as a starting point';
+R.BU={name:'',mods:'',goal:'',weeks:6,start:'',busy:false,prog:'',plan:null,err:''};
 const buPrefix=n=>(String(n).replace(/\(.*?\)/g,'').split(/[^A-Za-z]+/).filter(w=>w&&!/^(in|of|and|the|for|with|on|to|a|an|&)$/i.test(w)).map(w=>w[0].toUpperCase()).join('').slice(0,4))||'MOD';
 const isCap=n=>/capstone|dissertation|thesis|final project|research project/i.test(n);
-async function buGen(){const B=R.BU,f=$('#buform');if(f){const fd=new FormData(f);B.name=String(fd.get('name')||'').trim();B.mods=String(fd.get('mods')||'');B.weeks=Math.max(3,Math.min(16,+fd.get('weeks')||6));B.start=String(fd.get('start')||'')||today()}
+async function buGen(){const B=R.BU,f=$('#buform');if(f){const fd=new FormData(f);B.name=String(fd.get('name')||'').trim();B.mods=String(fd.get('mods')||'');B.goal=String(fd.get('goal')||'').trim();B.weeks=Math.max(3,Math.min(16,+fd.get('weeks')||6));B.start=String(fd.get('start')||'')||today()}
  if(B.name.length<4)return toast('Type the programme or subject first');if(!Platform.hasAI())return toast(AIOFF());B.busy=true;B.err='';B.prog='Planning the programme…';render();
  try{let mods=B.mods.split('\n').map(x=>x.replace(/^[-•\d.)\s]+/,'').trim()).filter(x=>x.length>2);
   if(!mods.length){const v=await aiJSON(`Design the module structure of a master's programme for self-study: "${B.name}". The learner: ${myRole()}. Give 5-7 taught modules in a sensible order, then a final capstone or dissertation module. Use module names like a real university would.
-Reply with only JSON: {"modules":["module name"]}`,'default');mods=((v&&v.modules)||[]).map(String).filter(Boolean).slice(0,9);if(!mods.length)throw{}}
-  const pre=buPrefix(B.name),plan={name:B.name,start:B.start,modules:[]};let k=0;
+Reply with only JSON: {"modules":["module name"]}`.replace('The learner: '+myRole()+'.','THE LEARNER: '+whoMe({goal:B.goal})),'default');mods=((v&&v.modules)||[]).map(String).filter(Boolean).slice(0,9);if(!mods.length)throw{}}
+  const pre=buPrefix(B.name),plan={name:B.name,goal:B.goal,start:B.start,modules:[]};const gc={goal:B.goal};let k=0;
   for(let i=0;i<mods.length;i++){const m=mods[i],cap=isCap(m),wk=cap?Math.max(10,B.weeks*2):B.weeks;B.prog=`Designing module ${i+1} of ${mods.length}: ${m}`;const el=$('#buprog');if(el)el.textContent=B.prog;
    const v=await aiJSON(`You are a programme leader designing one module of the master's programme "${B.name}" for self-study.
 MODULE: ${m}
 ALL MODULES (so topics don't overlap): ${mods.join(' | ')}
-THE LEARNER: ${myRole()}.\n${JA_PUBLIC}
+THE LEARNER: ${whoMe(gc)}
 ${cap?'This is the capstone module: the weekly topics are the stages of planning, researching and writing a capstone project on a real problem from the learner\'s own work (choosing and framing the problem, literature review, methodology, ethics, data collection, analysis, findings, recommendations, writing up and revising).':'Design weekly topics that together cover the module at master\'s level: core theories and frameworks, how they are applied, evidence and debates, and practice in public organisations, including small-island and Caribbean governments where relevant.'}
 Give exactly ${wk} weekly topics in a logical order, each a specific, substantive title of 6-14 words; 4-6 learning outcomes using verbs like evaluate, analyse, apply; one main assignment with a full brief of 120-220 words (the tasks, word count, and what is assessed${cap?', for a 10,000-12,000 word capstone report':', about 3,000 words'}); and 3-5 core readings that really exist (well-known textbooks or official reports). Do not invent readings: if you are not sure a book exists, leave it out.
 Reply with only JSON: {"topics":[""],"outcomes":[""],"task":{"title":"","brief":""},"readings":[{"title":"","authors":"","year":"","publisher":"","note":"why it matters, one line"}]}`,'complex');
@@ -2416,7 +2427,7 @@ function buApply(){const B=R.BU,P=B.plan;if(!P)return;
  document.querySelectorAll('[data-bu]').forEach(el=>{const[i,f]=el.dataset.bu.split(':'),m=P.modules[+i];if(!m)return;const v=el.value.trim();if(f==='topics'||f==='outcomes')m[f]=v.split('\n').map(x=>x.trim()).filter(Boolean);else if(f==='brief')m.task.brief=v;else if(f==='title')m.task.title=v;else m[f]=v});
  let d=P.start||today();const n0=S.courses.length;
  P.modules.forEach((m,mi)=>{if(!m.topics.length)return;const cid=uid(),n=m.topics.length,end=addDays(d,n*7-2);
-  S.courses.push({id:cid,code:m.code,name:m.name,color:COLORS[(n0+mi)%8],prog:P.name,start:d,outcomes:m.outcomes,modules:m.topics.map((w,i)=>({id:uid(),title:`Week ${i+1} · ${fmt(addDays(d,i*7)).replace(/^\w+, /,'')} — ${w}`,done:false}))});
+  S.courses.push({id:cid,code:m.code,name:m.name,color:COLORS[(n0+mi)%8],prog:P.name,goal:P.goal||'',start:d,outcomes:m.outcomes,modules:m.topics.map((w,i)=>({id:uid(),title:`Week ${i+1} · ${fmt(addDays(d,i*7)).replace(/^\w+, /,'')} — ${w}`,done:false}))});
   S.tasks.push({id:uid(),cid,title:m.task.title,brief:m.task.brief,due:end,weight:m.cap?100:70,status:'Not started',grade:''});
   if(!m.cap)S.tasks.push({id:uid(),cid,title:'Exam-style quiz (Quizzes tab, 15 questions)',due:end,weight:30,status:'Not started',grade:''});
   S.notes.push({id:uid(),cid,title:m.code+' module guide',updated:today(),body:`${m.name.toUpperCase()}\n${P.name}\n${fmt(d)} to ${fmt(end)} (${n} weeks)\n\nLEARNING OUTCOMES\n- ${m.outcomes.join('\n- ')}\n\nASSESSMENT\n- ${m.task.title} (${m.cap?100:70}%)\n${m.cap?'':'- Exam-style quiz in the Quizzes tab (30%)\n'}\nASSIGNMENT BRIEF\n${m.task.brief}\n\nWEEKLY TOPICS\n${m.topics.map((t,i)=>`${i+1}. ${t}`).join('\n')}`});
@@ -2433,6 +2444,7 @@ R.builder=function(){const B=R.BU,P=B.plan;
  <div class="row" style="margin-top:14px"><button class="b pri" data-act="buapply">Add to my courses</button><button class="b" data-act="buredo">Start again</button></div>`}
  return`<h1>Course builder</h1><p class="sm mut">Design a full programme for any subject: weekly topics, learning outcomes, assignment briefs, readings and dates. Lessons, quizzes, the tutor and podcasts then work for it, written around your role.</p>${aiOff()}
  <form id="buform" class="card" style="margin-top:12px"><label for="bu_n">Programme or subject</label><input id="bu_n" name="name" value="${esc(B.name)}" placeholder="e.g. Master in Public Administration (UniAthena)" required>
+ <label for="bu_g">What is this programme for?</label><textarea id="bu_g" name="goal" placeholder="e.g. To move into senior leadership in the Jamaican public sector (director, agency CEO, permanent secretary track). Leave blank to tie lessons to your current job.">${esc(B.goal)}</textarea>
  <label for="bu_m">Modules (optional, one per line)</label><textarea id="bu_m" name="mods" style="min-height:150px" placeholder="Leave blank and the AI designs the modules, or paste the real module list from the university's page">${esc(B.mods)}</textarea>
  <div class="row" style="gap:12px"><div style="flex:1;min-width:140px"><label for="bu_w">Weeks per module</label><input id="bu_w" name="weeks" type="number" min="3" max="16" value="${esc(B.weeks)}"></div><div style="flex:1;min-width:160px"><label for="bu_s">Start date</label><input id="bu_s" name="start" type="date" value="${esc(B.start||today())}"></div></div>
  <p class="sm mut" style="margin:8px 0 0">A capstone, dissertation or final project module gets double the weeks and a staged plan. Readings are checked against book catalogues; any that can't be found are left out.</p>
@@ -2442,7 +2454,7 @@ R.builder=function(){const B=R.BU,P=B.plan;
 document.addEventListener('submit',e=>{if(e.target.id!=='buform')return;e.preventDefault();buGen()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act="buapply"],[data-act="buredo"],[data-act="buuni"]');if(!t)return;const B=R.BU;
  if(t.dataset.act==='buapply')return buApply();if(t.dataset.act==='buredo'){B.plan=null;return render()}
- B.name='Master in Public Administration (UniAthena)';B.mods=['Local Government Administration','Public Enterprise Management','Public Personnel Management & Leadership','e-Governance in the Public Sector','Operations & Project Management in the Public Sector','Public Financial Management','Capstone Project'].join('\n');render()});
+ B.name='Master in Public Administration (UniAthena)';B.goal=MPA_GOAL;B.mods=['Local Government Administration','Public Enterprise Management','Public Personnel Management & Leadership','e-Governance in the Public Sector','Operations & Project Management in the Public Sector','Public Financial Management','Capstone Project'].join('\n');render()});
 
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.some(x=>x[0]===v)&&v!==view){view=v;render()}});
 render();
